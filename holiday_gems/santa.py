@@ -9,9 +9,13 @@ white; only the sides of the trim and pompom below that height stay red.
 Usage (from this folder):
     ../millipod/python/.venv/bin/python santa.py
     ../millipod/python/.venv/bin/python santa.py --size 24   # width, mm
+    ../millipod/python/.venv/bin/python santa.py --earring   # with a hanging ring
 
 Writes out/santa_cap.stl and out/santa_cap.png (two-colour preview), and prints
-the colour-change height for the U1 profile's layers.
+the colour-change height for the U1 profile's layers.  --earring writes
+out/santa_cap_earring.stl/.png instead: the same cap with a sturdy ring on the
+crown for a jump ring and an ear wire.  The ring keeps its size when --size
+scales the cap, and stays below RED_TOP, so it prints red.
 """
 import argparse
 import math
@@ -20,6 +24,7 @@ import os
 import numpy as np
 import manifold3d as mf
 from shapely.geometry import Polygon
+from shapely import affinity
 from shapely.ops import unary_union
 
 from snowflakes import render
@@ -35,6 +40,9 @@ RED_TOP = 2.6          # highest point of the red cap, mm
 WHITE_WALL = 3.2       # white parts are vertical up to here, mm
 TRIM_TOP = 4.0         # fur trim top, mm
 POM_TOP = 5.0          # pompom apex, mm
+RING_R, HOLE_R = 2.6, 1.1   # earring ring: 2.2 mm hole, 1.5 mm walls
+RING_Z = 2.4           # ring thickness, mm (below RED_TOP: stays red)
+CROWN = (0.8, 15.2)    # top of the cap outline, where the ring attaches
 FIRST_LAYER, LAYER = 0.25, 0.2   # U1 profile; used to report the change layer
 
 
@@ -83,6 +91,18 @@ def build():
     return solid, footprint
 
 
+def ring(px, py):
+    """Ring on a teardrop tab whose foot sinks into the cap below (px, py)."""
+    cy = py + RING_R - 0.4                 # hole edge sits 1 mm clear of the cap
+    foot = [(px - 1.8, py - 1.4), (px + 1.8, py - 1.4)]
+    pts = [(x, y, z) for x, y in ngon(16, RING_R, 0, (px, cy)) + foot
+           for z in (0.0, RING_Z)]
+    tab = mf.Manifold.hull_points(np.array(pts, float))
+    hole = stacked([(ngon(16, HOLE_R, 0, (px, cy)), -1.0),
+                    (ngon(16, HOLE_R, 0, (px, cy)), RING_Z + 1.0)])
+    return tab - hole, Polygon([(x, y) for x, y, _ in pts]).convex_hull
+
+
 def change_layer():
     """First layer (1-based) and its top Z that lies wholly above RED_TOP."""
     n, top = 1, FIRST_LAYER
@@ -94,34 +114,42 @@ def change_layer():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", type=float, default=BASE_WIDTH, help="width, mm")
+    ap.add_argument("--earring", action="store_true", help="add a hanging ring")
     args = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    name = "santa_cap_earring" if args.earring else "santa_cap"
 
     solid, fp = build()
+    bb = solid.bounding_box()
+    k = args.size / (bb[3] - bb[0])
+    solid = solid.scale([k, k, 1.0])
+    fp = [affinity.scale(p, k, k, origin=(0, 0)) for p in fp]
+    if args.earring:
+        r, rfp = ring(CROWN[0] * k, CROWN[1] * k)
+        solid, fp = solid + r, fp + [rfp]
     mesh = to_trimesh(solid)
-    k = args.size / mesh.extents[0]
-    mesh.apply_scale([k, k, 1.0])
     mesh.apply_translation([-mesh.bounds[0][0], -mesh.bounds[0][1], 0])
+    k = 1.0
 
     fpu = unary_union(fp)
     filled = fpu.buffer(0.4).buffer(-0.4).difference(fpu)
     notch = max((p.area for p in getattr(filled, "geoms", [filled])), default=0.0) * k * k
     ex = mesh.extents
     n, z = change_layer()
-    print(f"santa_cap {ex[0]:5.1f} x {ex[1]:5.1f} x {ex[2]:4.1f} mm  "
+    print(f"{name} {ex[0]:5.1f} x {ex[1]:5.1f} x {ex[2]:4.1f} mm  "
           f"watertight={mesh.is_watertight}  vol={mesh.volume:5.0f} mm3  "
           f"worst notch={notch:.2f} mm2")
     print(f"red up to {RED_TOP} mm; change to white at layer {n} (Z = {z} mm) "
           f"for a {FIRST_LAYER} mm first layer and {LAYER} mm layers")
-    mesh.export(os.path.join(OUT, "santa_cap.stl"))
+    mesh.export(os.path.join(OUT, name + ".stl"))
 
     # preview: what each face will look like after the colour change
     zc = mesh.triangles_center[:, 2]
     up = mesh.face_normals[:, 2] > 0.05
     white_face = (zc > RED_TOP + 0.05) | (up & (zc > RED_TOP))
     face_rgb = np.where(white_face[:, None], [0.95, 0.95, 0.95], [0.85, 0.12, 0.12])
-    render(mesh, os.path.join(OUT, "santa_cap.png"),
-           f"santa cap  {ex[0]:.1f} x {ex[1]:.1f} x {ex[2]:.1f} mm  (white from Z {z})",
+    render(mesh, os.path.join(OUT, name + ".png"),
+           f"{name.replace('_', ' ')}  {ex[0]:.1f} x {ex[1]:.1f} x {ex[2]:.1f} mm  (white from Z {z})",
            face_rgb=face_rgb)
 
 

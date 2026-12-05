@@ -91,6 +91,18 @@ That comes to about 4¾ minutes and 1.5 g with the prime tower.
 
 Or in the OrcaSlicer GUI: slice, then in the preview's layer slider go to layer 14, right-click the + and choose a filament change to the white filament (on the U1, the toolhead with white loaded). Single colour, it slices to about 3 minutes and 0.9 g.
 
+### Earring version
+
+```bash
+../millipod/python/.venv/bin/python santa.py --earring    # out/santa_cap_earring.stl + preview
+```
+
+This is the same cap with a ring on its crown for a jump ring and an ear wire. The ring is 2.4 mm thick with a 2.2 mm hole and 1.5 mm walls. It sits on a teardrop tab that sinks about 1.4 mm into the cap, and the hole stays 1 mm clear of the cap edge. The ring is below the colour change, so it prints red, and it keeps its size when `--size` scales the cap. The whole piece is 24 × 23.4 × 5 mm. Use the same change at Z 2.85; a pair slices to about 7¾ minutes and 2.4 g on the U1:
+
+```bash
+print3d print u1 out/santa_cap_earring.stl out/santa_cap_earring.stl --tool 3 --change-at 2.85:2 --start
+```
+
 ## Menorah
 
 ```bash
