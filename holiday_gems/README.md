@@ -97,7 +97,7 @@ Or in the OrcaSlicer GUI: slice, then in the preview's layer slider go to layer 
 ../millipod/python/.venv/bin/python santa.py --earring    # out/santa_cap_earring.stl + preview
 ```
 
-This is the same cap with a ring on its crown for a jump ring and an ear wire. The ring is 2.4 mm thick with a 2.2 mm hole and 1.5 mm walls. It sits on a teardrop tab that sinks about 1.4 mm into the cap, and the hole stays 1 mm clear of the cap edge. The ring is below the colour change, so it prints red, and it keeps its size when `--size` scales the cap. The whole piece is 24 × 23.4 × 5 mm. Use the same change at Z 2.85; a pair slices to about 7¾ minutes and 2.4 g on the U1:
+This is the same cap with a ring on its crown for a jump ring and an ear wire. The ring is 1.6 mm thick, low enough not to stand above the cap, with a 2.2 mm hole, 1.1 mm walls and a 0.3 mm chamfer round its top edge. It sits on a teardrop tab that sinks about 1 mm into the cap, and the hole stays 0.9 mm clear of the cap edge. The ring is below the colour change, so it prints red, and it keeps its size when `--size` scales the cap. The whole piece is 24 × 22.8 × 5 mm. Use the same change at Z 2.85; a pair slices to about 7¼ minutes and 2.4 g on the U1:
 
 ```bash
 print3d print u1 out/santa_cap_earring.stl out/santa_cap_earring.stl --tool 3 --change-at 2.85:2 --start
@@ -111,7 +111,7 @@ print3d print u1 out/santa_cap_earring.stl out/santa_cap_earring.stl --tool 3 --
 ../millipod/python/.venv/bin/python santa.py --parts --tools 1,2 # filaments for red,white
 ```
 
-This version splits the colours side by side instead of by height. The trim and pompom are cut out of the red cap, and the white trim and pompom fill the cuts as a second body. Both bodies stand on the bed, so neither needs supports and the design doesn't need flattening; it keeps the same shape and size (24 × 18.6 × 5 mm, or 24 × 23.4 × 5 mm with the ring). The sides of the trim and pompom are white all the way down.
+This version splits the colours side by side instead of by height. The trim and pompom are cut out of the red cap, and the white trim and pompom fill the cuts as a second body. Both bodies stand on the bed, so neither needs supports and the design doesn't need flattening; it keeps the same shape and size (24 × 18.6 × 5 mm, or 24 × 22.8 × 5 mm with the ring). The sides of the trim and pompom are white all the way down.
 
 The output is one 3MF object with two parts, `red cap` and `white trim`, already assigned to filaments 3 and 2 (the U1's red and white toolheads; `--tools` changes them). Open it in OrcaSlicer, copy it as many times as you want and slice. The toolhead switches on every layer up to the top of the red, so the U1 changes tools about a dozen times, but OrcaSlicer orders the tools per layer so a whole plate shares those changes. Sliced alone with the U1 profile, the earring comes to about 7½ minutes and 2 g.
 

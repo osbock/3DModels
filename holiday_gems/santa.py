@@ -47,8 +47,9 @@ RED_TOP = 2.6          # highest point of the red cap, mm
 WHITE_WALL = 3.2       # white parts are vertical up to here, mm
 TRIM_TOP = 4.0         # fur trim top, mm
 POM_TOP = 5.0          # pompom apex, mm
-RING_R, HOLE_R = 2.6, 1.1   # earring ring: 2.2 mm hole, 1.5 mm walls
-RING_Z = 2.4           # ring thickness, mm (below RED_TOP: stays red)
+RING_R, HOLE_R = 2.2, 1.1   # earring ring: 2.2 mm hole, 1.1 mm walls
+RING_Z = 1.6           # ring thickness, mm: low, so it doesn't stand above the cap
+RING_BEVEL = 0.3       # chamfer round the ring's top edge, mm
 CROWN = (0.8, 15.2)    # top of the cap outline, where the ring attaches
 FIRST_LAYER, LAYER = 0.25, 0.2   # U1 profile; used to report the change layer
 
@@ -102,10 +103,13 @@ def build(parts=False):
 
 def ring(px, py):
     """Ring on a teardrop tab whose foot sinks into the cap below (px, py)."""
-    cy = py + RING_R - 0.4                 # hole edge sits 1 mm clear of the cap
-    foot = [(px - 1.8, py - 1.4), (px + 1.8, py - 1.4)]
-    pts = [(x, y, z) for x, y in ngon(16, RING_R, 0, (px, cy)) + foot
-           for z in (0.0, RING_Z)]
+    cy = py + HOLE_R + 0.9                 # hole edge sits 0.9 mm clear of the cap
+    foot = [(px - 1.5, py - 1.0), (px + 1.5, py - 1.0)]
+    b = RING_BEVEL
+    pts = ([(x, y, z) for x, y in ngon(16, RING_R, 0, (px, cy)) + foot
+            for z in (0.0, RING_Z - b)]
+           + [(x, y, RING_Z) for x, y in ngon(16, RING_R - b, 0, (px, cy))]
+           + [(x, y, RING_Z) for x, y in foot])
     tab = mf.Manifold.hull_points(np.array(pts, float))
     hole = stacked([(ngon(16, HOLE_R, 0, (px, cy)), -1.0),
                     (ngon(16, HOLE_R, 0, (px, cy)), RING_Z + 1.0)])
