@@ -103,6 +103,24 @@ This is the same cap with a ring on its crown for a jump ring and an ear wire. T
 print3d print u1 out/santa_cap_earring.stl out/santa_cap_earring.stl --tool 3 --change-at 2.85:2 --start
 ```
 
+### Two colours all the way through
+
+```bash
+../millipod/python/.venv/bin/python santa.py --parts             # out/santa_cap_2c.3mf + preview
+../millipod/python/.venv/bin/python santa.py --parts --earring   # out/santa_cap_2c_earring.3mf
+../millipod/python/.venv/bin/python santa.py --parts --tools 1,2 # filaments for red,white
+```
+
+This version splits the colours side by side instead of by height. The trim and pompom are cut out of the red cap, and the white trim and pompom fill the cuts as a second body. Both bodies stand on the bed, so neither needs supports and the design doesn't need flattening; it keeps the same shape and size (24 × 18.6 × 5 mm, or 24 × 23.4 × 5 mm with the ring). The sides of the trim and pompom are white all the way down.
+
+The output is one 3MF object with two parts, `red cap` and `white trim`, already assigned to filaments 3 and 2 (the U1's red and white toolheads; `--tools` changes them). Open it in OrcaSlicer, copy it as many times as you want and slice. The toolhead switches on every layer up to the top of the red, so the U1 changes tools about a dozen times, but OrcaSlicer orders the tools per layer so a whole plate shares those changes. Sliced alone with the U1 profile, the earring comes to about 7½ minutes and 2 g.
+
+With `print3d`, repeat the 3MF for copies. Leave out `--tool`, because the parts keep their own filaments. Four earrings come to about 16 minutes and 4.7 g on the U1. For a pair:
+
+```bash
+print3d print u1 out/santa_cap_2c_earring.3mf out/santa_cap_2c_earring.3mf --start
+```
+
 ## Menorah
 
 ```bash

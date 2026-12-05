@@ -16,6 +16,13 @@ the colour-change height for the U1 profile's layers.  --earring writes
 out/santa_cap_earring.stl/.png instead: the same cap with a sturdy ring on the
 crown for a jump ring and an ear wire.  The ring keeps its size when --size
 scales the cap, and stays below RED_TOP, so it prints red.
+
+--parts writes a two-colour-all-through version instead: the red cap with the
+trim and pompom cut out of it, and the white trim and pompom as a second body
+filling the cuts.  Both stand on the bed, so neither needs supports, and there
+is no layer change: the colours meet side by side.  Saved as one OrcaSlicer
+3MF object with two parts, each set to a filament (--tools RED,WHITE,
+default 3,2 for the U1).  Combine with --earring for the ring.
 """
 import argparse
 import math
@@ -76,7 +83,7 @@ def inset(poly, d):
 POM_C, POM_R = (10.0, 7.8), 3.3   # overlaps the cap edge: no thin sliver
 
 
-def build():
+def build(parts=False):
     red = [ridge_piece(o, r) for o, r in cap_parts()]
     trim = trim_outline()
     white = [
@@ -85,10 +92,12 @@ def build():
                  (ngon(5, POM_R * 0.55, 18, POM_C), POM_TOP - 0.5),
                  ([POM_C], POM_TOP)]),
     ]
-    solid = mf.Manifold.batch_boolean(red + white, mf.OpType.Add)
     footprint = [Polygon(o).convex_hull for o, _ in cap_parts()] + [
         Polygon(trim), Polygon(ngon(10, POM_R, 0, POM_C))]
-    return solid, footprint
+    if parts:
+        return (mf.Manifold.batch_boolean(red, mf.OpType.Add),
+                mf.Manifold.batch_boolean(white, mf.OpType.Add), footprint)
+    return mf.Manifold.batch_boolean(red + white, mf.OpType.Add), footprint
 
 
 def ring(px, py):
@@ -103,6 +112,82 @@ def ring(px, py):
     return tab - hole, Polygon([(x, y) for x, y, _ in pts]).convex_hull
 
 
+def white_cutter(white, k):
+    """Vertical prism over the white parts' footprint (their bases are their
+    widest outline: walls rise straight, then the facets step in)."""
+    polys = [trim_outline(), ngon(10, POM_R, 0, POM_C)]
+    cut = [stacked([([(x * k, y * k) for x, y in p], -1.0),
+                    ([(x * k, y * k) for x, y in p], POM_TOP + 1.0)]) for p in polys]
+    return mf.Manifold.batch_boolean(cut, mf.OpType.Add)
+
+
+def write_3mf(path, bodies, name):
+    """One object with a part per (mesh, part name, filament) for OrcaSlicer."""
+    import zipfile
+    objs, comps, cfg = [], [], []
+    for i, (mesh, pname, tool) in enumerate(bodies, start=1):
+        v = "".join(f'<vertex x="{x:.4f}" y="{y:.4f}" z="{z:.4f}"/>' for x, y, z in mesh.vertices)
+        t = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in mesh.faces)
+        objs.append(f'<object id="{i}" type="model"><mesh><vertices>{v}</vertices>'
+                    f'<triangles>{t}</triangles></mesh></object>')
+        comps.append(f'<component objectid="{i}"/>')
+        cfg.append(f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{pname}"/>'
+                   f'<metadata key="extruder" value="{tool}"/></part>')
+    oid = len(bodies) + 1
+    model = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+             '<model unit="millimeter" xml:lang="en-US" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+             f'<resources>{"".join(objs)}<object id="{oid}" type="model">'
+             f'<components>{"".join(comps)}</components></object></resources>'
+             f'<build><item objectid="{oid}"/></build></model>')
+    config = ('<?xml version="1.0" encoding="UTF-8"?>\n<config>'
+              f'<object id="{oid}"><metadata key="name" value="{name}"/>'
+              f'<metadata key="extruder" value="{bodies[0][2]}"/>{"".join(cfg)}</object></config>')
+    types = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+             '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+             '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
+             '</Types>')
+    rels = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Target="/3D/3dmodel.model" Id="rel0" '
+            'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", types)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("3D/3dmodel.model", model)
+        z.writestr("Metadata/model_settings.config", config)
+
+
+def main_parts(args):
+    red_tool, white_tool = (int(t) for t in args.tools.split(","))
+    name = "santa_cap_2c" + ("_earring" if args.earring else "")
+    red, white, _ = build(parts=True)
+    bb = (red + white).bounding_box()
+    k = args.size / (bb[3] - bb[0])
+    red, white = red.scale([k, k, 1.0]), white.scale([k, k, 1.0])
+    if args.earring:
+        red = red + ring(CROWN[0] * k, CROWN[1] * k)[0]
+    red = red - white_cutter(white, k)
+    print(f"overlap {(red ^ white).volume():.4f} mm3 (should be 0)")
+    rm, wm = to_trimesh(red), to_trimesh(white)
+    lo = np.minimum(rm.bounds[0], wm.bounds[0])
+    for m in (rm, wm):
+        m.apply_translation([-lo[0], -lo[1], 0])
+    both = rm + wm
+    ex = both.extents
+    print(f"{name} {ex[0]:5.1f} x {ex[1]:5.1f} x {ex[2]:4.1f} mm  "
+          f"red: watertight={rm.is_watertight} vol={rm.volume:4.0f} mm3, "
+          f"white: watertight={wm.is_watertight} vol={wm.volume:4.0f} mm3")
+    write_3mf(os.path.join(OUT, name + ".3mf"),
+              [(rm, "red cap", red_tool), (wm, "white trim", white_tool)], name)
+    face_rgb = np.r_[np.tile([0.85, 0.12, 0.12], (len(rm.faces), 1)),
+                     np.tile([0.95, 0.95, 0.95], (len(wm.faces), 1))]
+    render(both, os.path.join(OUT, name + ".png"),
+           f"{name.replace('_', ' ')}  {ex[0]:.1f} x {ex[1]:.1f} x {ex[2]:.1f} mm  "
+           f"(red tool {red_tool}, white tool {white_tool})", face_rgb=face_rgb)
+
+
 def change_layer():
     """First layer (1-based) and its top Z that lies wholly above RED_TOP."""
     n, top = 1, FIRST_LAYER
@@ -115,8 +200,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", type=float, default=BASE_WIDTH, help="width, mm")
     ap.add_argument("--earring", action="store_true", help="add a hanging ring")
+    ap.add_argument("--parts", action="store_true",
+                    help="two colours all through: red and white parts in a 3MF")
+    ap.add_argument("--tools", default="3,2", help="filaments for red,white (--parts)")
     args = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    if args.parts:
+        return main_parts(args)
     name = "santa_cap_earring" if args.earring else "santa_cap"
 
     solid, fp = build()
