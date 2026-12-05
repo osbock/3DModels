@@ -12,6 +12,14 @@ Small faceted holiday shapes, about the size of `../Heart/heart-resized.stl` (20
 
 Outputs go to `out/`: one STL and one preview PNG per design, plus `snowflakes_all.stl` with all of them laid out on one plate.
 
+### Earrings
+
+```bash
+../millipod/python/.venv/bin/python snowflakes.py --earring    # classic, plate and dendrite
+```
+
+`--earring` puts a ring on the tip of one long arm (the same ring as the Santa cap's: 2.2 mm hole, 1.1 mm walls, 1.6 mm thick), turned so it hangs ring-up. On `plate` the ring's tab bridges the two prongs of the fork. On `dendrite` the ring overlaps the arm by 0.9 mm, so the arm's tip fills part of the hole and leaves a 1.3 mm clear opening; the number per design is in `EARRING`, and each run prints the clear opening. It writes `snowflake_<name>_earring.stl/.png` and `snowflake_earrings_all.stl`. Only `classic`, `plate` and `dendrite` are in `EARRING` by default; name others to try them. The ring keeps its size when `--size` changes.
+
 | design | look |
 |---|---|
 | `classic` | two pairs of 60° branches per arm |

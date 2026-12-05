@@ -10,18 +10,23 @@ Usage (from this folder):
     ../millipod/python/.venv/bin/python snowflakes.py            # all designs
     ../millipod/python/.venv/bin/python snowflakes.py classic    # one design
     ../millipod/python/.venv/bin/python snowflakes.py --size 25  # tip-to-tip mm
+    ../millipod/python/.venv/bin/python snowflakes.py --earring  # classic + plate
 
 Writes out/snowflake_<name>.stl, out/snowflakes_all.stl (all of them on one
-plate) and out/snowflake_<name>.png previews.
+plate) and out/snowflake_<name>.png previews.  --earring adds a ring for a jump
+ring on the tip of one of the long arms and writes out/snowflake_<name>_earring.*
+and out/snowflake_earrings_all.stl instead; with no names it does the designs
+in EARRING.  The ring keeps its size when --size changes.
 """
 import argparse
 import math
 import os
 
 import numpy as np
+import shapely
 import manifold3d as mf
 import trimesh
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,6 +42,16 @@ P = dict(
     h_tip=2.0,     # ridge height at the arm tips, mm
     min_gap=0.8,   # warn when two strokes come closer than this, mm
 )
+
+# earring ring, same as the Santa cap's: 2.2 mm hole, 1.1 mm walls
+RING_R, HOLE_R = 2.2, 1.1
+RING_Z, RING_BEVEL = 1.6, 0.3   # ring thickness and top chamfer, mm
+RING_FOOT = 2.0                 # how far the tab reaches back over the arm, mm
+# designs that hang well from one tip -> hole edge to the snowflake's tip, mm.
+# Negative pulls the ring in over the arm: the arm's tip then fills part of
+# the hole, and the run reports the clear opening left for the jump ring.
+EARRING = dict(classic=0.9, plate=0.9, dendrite=-0.9)
+RING_CLEAR = 0.9                # for designs not in EARRING
 
 
 # ---- geometry --------------------------------------------------------------
@@ -154,29 +169,61 @@ DESIGNS = dict(classic=classic, fern=fern, plate=plate, star=star,
                dendrite=dendrite)
 
 
+def ngon(n, r, c=(0.0, 0.0)):
+    return [(c[0] + r * math.cos(2 * math.pi * k / n),
+             c[1] + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+
+def earring_ring(strokes, clear=RING_CLEAR):
+    """Ring on a tab off the +X tip; the tab's foot covers the last RING_FOOT
+    mm of whatever reaches furthest out along +X (an arm tip, or both prongs
+    of a fork) and slopes down to the arm's wall height there, so the arm's
+    ridge runs into the ring.  clear = hole edge to the tip, mm (negative
+    overlaps).  Returns (manifold, footprint, clear opening diameter in mm)."""
+    fp = unary_union([bar_footprint(a, b, w) for a, b, w in strokes])
+    x_end = fp.intersection(box(0, -RING_R, 1e3, RING_R)).bounds[2]
+    c = (x_end + HOLE_R + clear, 0.0)
+    near = fp.intersection(box(x_end - RING_FOOT, -RING_R, x_end, RING_R))
+    # only the pieces that reach the tip, so side branches nearby stay free
+    foot = [xy for g in getattr(near, "geoms", [near]) if g.bounds[2] > x_end - 0.5
+            for xy in g.exterior.coords]
+    b = RING_BEVEL
+    pts = ([(x, y, z) for x, y in ngon(24, RING_R, c) for z in (0.0, RING_Z - b)]
+           + [(x, y, RING_Z) for x, y in ngon(24, RING_R - b, c)]
+           + [(x, y, z) for x, y in foot for z in (0.0, P["wall"])])
+    tab = mf.Manifold.hull_points(np.array(pts, float))
+    hole = mf.Manifold.cylinder(RING_Z + 2, HOLE_R, HOLE_R, 32).translate(
+        [c[0], c[1], -1.0])
+    opening = Polygon(ngon(32, HOLE_R, c)).difference(fp)
+    d = 2 * shapely.maximum_inscribed_circle(opening, 0.01).length if not opening.is_empty else 0.0
+    return tab - hole, Polygon([(x, y) for x, y, _ in pts]).convex_hull, d
+
+
 # ---- build / check ---------------------------------------------------------
-def build(strokes, R, hub=None):
-    """hub = (radius, wall height) of the hexagonal dome at the centre."""
+def build(strokes, R, hub=None, extra=()):
+    """hub = (radius, wall height) of the hexagonal dome at the centre;
+    extra = more manifolds to union in (the earring ring)."""
     hub_r, hub_wall = hub or (P["width"] * 0.9, P["wall"])
     bars = [mf.Manifold.hull_points(bar_points(a, b, w, R)) for a, b, w in strokes]
     # little faceted dome over the centre so all six ridges meet in a point
     hub = [(*polar(hub_r, 30 + 60 * k), z) for k in range(6)
            for z in (0.0, hub_wall)] + [(0, 0, P["h_center"])]
     bars.append(mf.Manifold.hull_points(np.array(hub)))
+    bars += list(extra)
     solid = mf.Manifold.batch_boolean(bars, mf.OpType.Add).simplify(0.002)
     m = solid.to_mesh()
     return trimesh.Trimesh(np.asarray(m.vert_properties)[:, :3],
                            np.asarray(m.tri_verts), process=False)
 
 
-def narrow_notch(strokes):
+def narrow_notch(strokes, extra_fp=()):
     """Largest patch (mm2) that a nozzle-sized closing fills in the footprint.
 
     Every junction leaves a small wedge (~0.1 mm2 at the default sizes); a
     bigger number means two strokes run closer than min_gap and the slicer
     will likely bridge or blob the gap between them.
     """
-    fp = unary_union([bar_footprint(a, b, w) for a, b, w in strokes])
+    fp = unary_union([bar_footprint(a, b, w) for a, b, w in strokes] + list(extra_fp))
     g = P["min_gap"] / 2
     filled = fp.buffer(g).buffer(-g).difference(fp)
     return max((p.area for p in getattr(filled, "geoms", [filled])), default=0.0)
@@ -216,8 +263,11 @@ def main():
     ap.add_argument("names", nargs="*", help=" ".join(DESIGNS))
     ap.add_argument("--size", type=float, default=P["size"])
     ap.add_argument("--no-png", action="store_true")
+    ap.add_argument("--earring", action="store_true",
+                    help="add a hanging ring to the tip of one long arm")
     args = ap.parse_args()
-    names = args.names or list(DESIGNS)
+    names = args.names or list(EARRING if args.earring else DESIGNS)
+    tag = "_earring" if args.earring else ""
     R = args.size / 2 - P["width"] * 0.45   # pointed tip pokes out by this much
     os.makedirs(OUT, exist_ok=True)
 
@@ -225,23 +275,34 @@ def main():
     for name in names:
         d = DESIGNS[name](R)
         strokes, hub = d if isinstance(d, tuple) else (d, None)
-        mesh = build(strokes, R, hub)
-        notch = narrow_notch(strokes)
+        extra, extra_fp, opening = [], [], None
+        if args.earring:
+            ring, ring_fp, opening = earring_ring(
+                strokes, EARRING.get(name, RING_CLEAR))
+            extra, extra_fp = [ring], [ring_fp]
+        mesh = build(strokes, R, hub, extra)
+        if args.earring:  # ring at the top, as it hangs
+            mesh.apply_transform(trimesh.transformations.rotation_matrix(
+                math.pi / 2, (0, 0, 1)))
+            mesh.apply_translation([-mesh.bounds[0][0], -mesh.bounds[0][1], 0])
+        notch = narrow_notch(strokes, extra_fp)
         ex = mesh.extents
-        print(f"{name:9s} {ex[0]:5.1f} x {ex[1]:5.1f} x {ex[2]:4.1f} mm  "
+        print(f"{name + tag:17s} {ex[0]:5.1f} x {ex[1]:5.1f} x {ex[2]:4.1f} mm  "
               f"watertight={mesh.is_watertight}  vol={mesh.volume:5.0f} mm3  "
-              f"worst notch={notch:.2f} mm2" + ("  <-- tight spot" if notch > 0.2 else ""))
-        mesh.export(os.path.join(OUT, f"snowflake_{name}.stl"))
+              f"worst notch={notch:.2f} mm2" + ("  <-- tight spot" if notch > 0.2 else "")
+              + (f"  ring opening {opening:.2f} mm" if opening is not None else ""))
+        mesh.export(os.path.join(OUT, f"snowflake_{name}{tag}.stl"))
         if not args.no_png:
-            render(mesh, os.path.join(OUT, f"snowflake_{name}.png"),
-                   f"{name}  {ex[0]:.1f} x {ex[1]:.1f} x {ex[2]:.1f} mm")
+            render(mesh, os.path.join(OUT, f"snowflake_{name}{tag}.png"),
+                   f"{name}{' earring' if tag else ''}  {ex[0]:.1f} x {ex[1]:.1f} x {ex[2]:.1f} mm")
         meshes.append(mesh)
 
     if len(meshes) > 1:  # all on one plate, 3 per row
-        step = args.size + 4
+        step = max(m.extents.max() for m in meshes) + 4
         placed = [m.copy().apply_translation(((i % 3) * step, -(i // 3) * step, 0))
                   for i, m in enumerate(meshes)]
-        trimesh.util.concatenate(placed).export(os.path.join(OUT, "snowflakes_all.stl"))
+        trimesh.util.concatenate(placed).export(os.path.join(
+            OUT, "snowflake_earrings_all.stl" if tag else "snowflakes_all.stl"))
 
 
 if __name__ == "__main__":
