@@ -145,6 +145,29 @@ The drizzle and sprinkles are vertical prisms cut out of the slab, so all three 
 print3d print u1 out/treecake_earring.3mf out/treecake_earring.3mf --start
 ```
 
+## Gingerbread man
+
+```bash
+../millipod/python/.venv/bin/python gingerbread.py              # gem: out/gingerbread.stl + preview
+../millipod/python/.venv/bin/python gingerbread.py --earring    # earring: out/gingerbread_earring.3mf + preview
+../millipod/python/.venv/bin/python gingerbread.py --size 36    # cookie height in mm (gem 38, earring 34)
+../millipod/python/.venv/bin/python gingerbread.py --earring --tools 1,2   # filaments for brown,white
+```
+
+A faceted brown cookie with white icing: two eyes, a smile, three buttons and a squiggle across each wrist and ankle. The head, torso, arms and legs are each a convex piece with 0.9 mm walls and facets rising to a flat table. The icing lines are 1 mm wide, and the dots are 2.1 mm (eyes) and 2.5 mm (buttons).
+
+**Gem: one colour change by height.** 35.8 × 37.9 × 3.9 mm. The cookie stays at or below 3.0 mm, and the icing rises on vertical walls to 3.5 mm and then chamfers to 3.9 mm. Print brown, and **change to white at layer 16 (Z = 3.25 mm)** with the U1 profile. It slices to about 6¾ minutes and 2.3 g:
+
+```bash
+print3d print u1 out/gingerbread.stl --tool BROWN --change-at 3.25:WHITE --start
+```
+
+**Earring: brown and white all the way through.** 32 × 38.3 × 2.7 mm, ring included (the Santa cap's ring on top of the head). The icing is cut out of the cookie and fills the cuts as a second part, and all heights are scaled by 0.7 (`EARRING_Z`) to keep it light. The 3MF has two parts, `brown cookie` and `white icing`, set to filaments 1 and 2 by default. A pair slices to about 15 minutes and 3.4 g on the U1:
+
+```bash
+print3d print u1 out/gingerbread_earring.3mf out/gingerbread_earring.3mf --start
+```
+
 ## Menorah
 
 ```bash
