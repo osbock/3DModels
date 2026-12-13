@@ -1,7 +1,7 @@
-"""Snack-cake Christmas tree earring: white iced tree, red zigzag drizzle and
+"""Snack-cake Christmas tree earring: tiered white iced tree, wavy red drizzle and
 green sprinkles, three colours all the way through.
 
-The earring is one thin slab (a rounded triangle with a chamfered top edge
+The earring is one thin slab (a tiered tree with a trunk stub, a chamfered top edge
 and a hanging ring at the tip).  The red drizzle and green sprinkles are
 vertical prisms cut out of it, so every colour runs from the bed to the top
 and the three bodies meet side by side: no supports, no layer changes.
@@ -24,6 +24,7 @@ import manifold3d as mf
 from shapely.geometry import Polygon, LineString
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
+from shapely import affinity
 
 from snowflakes import render
 from trees import to_trimesh
@@ -36,22 +37,35 @@ OUT = os.path.join(HERE, "out")
 HEIGHT = 30.0          # overall, ring included, mm
 THICK = 2.4            # slab thickness, mm
 CHAMFER = 0.4          # bevel round the top edge, mm
-CORNER = 1.6           # corner rounding of the tree, mm
-ASPECT = 0.80          # tree base width / tree height
+ROUND_OUT = 1.0        # rounding of the tier tips and the top, mm
+ROUND_IN = 0.6         # rounding inside the notches between tiers, mm
+# right half of the outline, as fractions of the tree height (y = 0 at the
+# trunk's foot): trunk, then four tiers, each tier's lower corner sticking out
+# past the top of the tier below and dipping slightly, like the cake.
+SIDE = [(0.13, 0.0), (0.13, 0.07),
+        (0.43, 0.05), (0.245, 0.29),
+        (0.36, 0.26), (0.185, 0.50),
+        (0.29, 0.47), (0.125, 0.70),
+        (0.22, 0.67), (0.0, 1.0)]
 STRIPES = 5            # rows of red drizzle
 STRIPE_W = 1.2         # drizzle width, mm (3 nozzle widths)
-PEAKS = 3.5            # zigzag periods across the widest row
-SPRINKLE = (1.7, 0.9)  # sprinkle length, width, mm
-SPRINKLE_GAP = 0.45    # clearance from drizzle, edge and each other, mm
+WAVES = 1.5            # wave periods across a row
+WAVE_AMP = 0.45        # wave height, mm
+STRIPE_END = 1.3       # drizzle stops this far inside the edge, mm
+SPRINKLE = (1.4, 0.85)  # sprinkle length, width, mm
+SPRINKLE_GAP = 0.35    # clearance from drizzle, edge and each other, mm
 SEED = 7
 
 
 def tree_outline(h):
-    """Rounded triangle, base on y=0, tip at y=h (after rounding)."""
-    w = ASPECT * h
-    tri = Polygon([(-w / 2, 0), (w / 2, 0), (0, h)])
-    r = CORNER
-    return tri.buffer(-r, join_style=2).buffer(r, resolution=12)
+    """Tiered cake-tree outline with a trunk stub, foot on y=0, tip at y=h."""
+    right = [(x * h, y * h) for x, y in SIDE]
+    left = [(-x, y) for x, y in reversed(right[:-1])]
+    p = Polygon(right + left)
+    p = p.buffer(ROUND_IN, resolution=12).buffer(-ROUND_IN, resolution=12)
+    p = p.buffer(-ROUND_OUT, resolution=12).buffer(ROUND_OUT, resolution=12)
+    x0, y0, x1, y1 = p.bounds
+    return affinity.scale(p, 1.0, h / (y1 - y0), origin=(0, y0)).buffer(0)
 
 
 def section(p):
@@ -62,13 +76,14 @@ def section(p):
 
 
 def slab(poly):
-    """Prism of poly with its top edge chamfered."""
+    """Prism of poly, its top edge chamfered in two 0.2 mm layer steps."""
+    steps = 2
+    dz = CHAMFER / steps
     body = mf.Manifold.extrude(section(poly), THICK - CHAMFER)
-    inner = poly.buffer(-CHAMFER, join_style=1, resolution=12)
-    # chamfer as a loft between two outlines: hull works since both are convex
-    top = stacked([(list(poly.exterior.coords)[:-1], THICK - CHAMFER - 0.01),
-                   (list(inner.exterior.coords)[:-1], THICK)])
-    return body + top
+    for i in range(1, steps + 1):
+        p = poly.buffer(-CHAMFER * i / steps, resolution=12)
+        body += mf.Manifold.extrude(section(p), dz).translate([0, 0, THICK - CHAMFER + (i - 1) * dz])
+    return body
 
 
 def ring_at(tip_y):
@@ -88,22 +103,23 @@ def ring_at(tip_y):
 
 
 def drizzle(outline, h):
-    """Zigzag red lines across the tree, clipped to the outline."""
+    """Gently wavy red rows across the tiers, ending short of the edge with
+    round ends, alternately tilted a little like hand-piped icing."""
+    inner = outline.buffer(-STRIPE_END)
     x0, _, x1, _ = outline.bounds
-    span = x1 - x0
+    period = (x1 - x0) / WAVES
     lines = []
     for i in range(STRIPES):
-        y = h * (0.13 + 0.75 * i / (STRIPES - 1))
-        half = (x1 - x0) / 2 * (1 - y / h) + 1.0   # half-width at this height
-        amp = 1.1
-        period = span / PEAKS
-        n = max(2, int(round(2 * half / (period / 2))))
-        xs = np.linspace(-half - 0.5, half + 0.5, n + 1)
-        pts = [(x, y + (amp if k % 2 else -amp) - 0.4 * x / max(half, 1))
-               for k, x in enumerate(xs)]
-        lines.append(LineString(pts).buffer(STRIPE_W / 2, join_style=2, mitre_limit=2.0))
-    red = unary_union(lines).intersection(outline)
-    return red
+        y = h * (0.15 + 0.62 * i / (STRIPES - 1))
+        tilt = 0.06 if i % 2 else -0.06
+        xs = np.linspace(x0 - 1, x1 + 1, 120)
+        pts = [(x, y + WAVE_AMP * math.sin(2 * math.pi * x / period + i) + tilt * x)
+               for x in xs]
+        c = LineString(pts).intersection(inner)
+        for seg in getattr(c, "geoms", [c]):
+            if seg.length > 2.0:
+                lines.append(seg.buffer(STRIPE_W / 2, resolution=8))
+    return unary_union(lines)
 
 
 def sprinkles(outline, red, h):
@@ -114,10 +130,10 @@ def sprinkles(outline, red, h):
     L, W = SPRINKLE
     placed = []
     tries = 0
-    while tries < 6000:
+    while tries < 20000:
         tries += 1
         x0, y0, x1, y1 = keep_in.bounds
-        c = (rnd.uniform(x0, x1), rnd.uniform(y0, min(y1, h - 3.5)))
+        c = (rnd.uniform(x0, x1), rnd.uniform(y0, min(y1, h - 3.0)))
         a = rnd.uniform(0, math.pi)
         dx, dy = (L - W) / 2 * math.cos(a), (L - W) / 2 * math.sin(a)
         s = LineString([(c[0] - dx, c[1] - dy), (c[0] + dx, c[1] + dy)]).buffer(W / 2, resolution=6)
