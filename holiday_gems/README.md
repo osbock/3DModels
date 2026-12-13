@@ -129,6 +129,22 @@ With `print3d`, repeat the 3MF for copies. Leave out `--tool`, because the parts
 print3d print u1 out/santa_cap_2c_earring.3mf out/santa_cap_2c_earring.3mf --start
 ```
 
+## Tree-cake earring (three colours all the way through)
+
+```bash
+../millipod/python/.venv/bin/python treecake.py                 # out/treecake_earring.3mf + preview
+../millipod/python/.venv/bin/python treecake.py --height 28     # overall height, ring included (default 30)
+../millipod/python/.venv/bin/python treecake.py --tools 2,3,1   # filaments for white,red,green
+```
+
+A snack-cake Christmas tree: a white iced triangle with five rows of red zigzag drizzle and green sprinkles, plus the Santa cap's ring at the tip. It is a thin slab, 21.5 × 30 × 2.4 mm, with rounded corners and a 0.4 mm chamfer round the top edge. The drizzle is 1.2 mm wide. The sprinkles are 1.7 × 0.9 mm capsules placed at random (fixed seed `SEED`) at least 0.45 mm clear of the drizzle, the edge and each other.
+
+The drizzle and sprinkles are vertical prisms cut out of the slab, so all three colours run from the bed to the top and sit side by side. The 3MF has one object with three parts, `white cake`, `red drizzle` and `green sprinkles`, set to filaments 2, 3 and 4 by default. The U1 has no green loaded at the moment (tool 4 is yellow), so load green on tool 4 or pass `--tools`. A pair slices to about 23 minutes and 3.9 g on the U1:
+
+```bash
+print3d print u1 out/treecake_earring.3mf out/treecake_earring.3mf --start
+```
+
 ## Menorah
 
 ```bash
