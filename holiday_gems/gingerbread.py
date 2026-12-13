@@ -53,10 +53,11 @@ LINE = 1.0             # icing line width, mm
 FIRST_LAYER, LAYER = 0.25, 0.2   # U1 profile; used to report the change layer
 
 # drawn at BASE_H: y = 0 at the feet, head on top
-HEAD_C, HEAD_R = (0.0, 29.6), 8.4
-TORSO = [(-6.6, 22.4), (6.6, 22.4), (7.4, 11.0), (-7.4, 11.0)]
-ARMS = [((5.0, 19.4), (14.6, 15.6), 6.6)]       # shoulder, hand, width (mirrored)
-LEGS = [((4.0, 12.0), (8.6, 3.4), 7.0)]         # hip, foot, width (mirrored)
+HEAD_C, HEAD_R = (0.0, 30.6), 7.3
+TORSO = [(-6.4, 24.0), (6.4, 24.0), (7.4, 9.6), (-7.4, 9.6)]
+ARMS = [((5.0, 21.0), (14.6, 17.2), 6.4)]       # shoulder, hand, width (mirrored)
+LEGS = [((4.0, 10.6), (8.4, 3.4), 7.0)]         # hip, foot, width (mirrored)
+BUTTONS = (21.2, 17.0, 12.8)                    # button heights on the torso
 
 
 def mirror(parts):
@@ -113,11 +114,13 @@ def zigzag_across(a, b, w, at, peaks=2):
 
 def icing_shapes():
     hx, hy = HEAD_C
-    eyes = [Point(hx + s * 2.9, hy + 1.6).buffer(1.05, resolution=8) for s in (-1, 1)]
-    arc = [(hx + 3.6 * math.cos(math.radians(t)), hy - 0.6 + 3.6 * math.sin(math.radians(t)))
+    f = HEAD_R / 8.4                    # face drawn for an 8.4 mm head
+    eyes = [Point(hx + s * 2.9 * f, hy + 1.6 * f).buffer(1.05, resolution=8) for s in (-1, 1)]
+    arc = [(hx + 3.6 * f * math.cos(math.radians(t)),
+            hy - 0.6 * f + 3.6 * f * math.sin(math.radians(t)))
            for t in np.linspace(215, 325, 12)]
     smile = [LineString(arc).buffer(LINE / 2, resolution=6)]
-    buttons = [Point(0, y).buffer(1.25, resolution=8) for y in (19.6, 16.4, 13.2)]
+    buttons = [Point(0, y).buffer(1.25, resolution=8) for y in BUTTONS]
     squig = [zigzag_across(a, b, w, 0.78) for a, b, w in mirror(ARMS) + mirror(LEGS)]
     return eyes + smile + buttons + squig
 
