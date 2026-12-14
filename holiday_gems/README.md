@@ -145,6 +145,34 @@ The drizzle and sprinkles are vertical prisms cut out of the slab, so all three 
 print3d print u1 out/treecake_earring.3mf out/treecake_earring.3mf --start
 ```
 
+### Gem version, swapped colours (three colours by layer)
+
+```bash
+../millipod/python/.venv/bin/python treecake_gem.py              # out/treecake_gem.stl + preview
+../millipod/python/.venv/bin/python treecake_gem.py --size 26    # tree height in mm (default 30)
+```
+
+The same tiered tree as a faceted gem, with the colours swapped: a green tree, white garland (the drizzle rows) and red sprinkles. No ring. It is 24.7 × 30 × 4.1 mm. The trunk and each tier are convex pieces with 0.9 mm walls and facets rising to a flat table at 3.0 mm, so the tiers meet in V grooves. The garland is 1.3 mm wide with a flat top at 3.45 mm. The 23 sprinkles are 1.7 × 1.0 mm capsules that rise on vertical walls to 3.65 mm and facet to 4.05 mm.
+
+**Print green, change to white at layer 16 (Z = 3.25) and to red at layer 18 (Z = 3.65)** with the U1 profile. Every top surface is then the right colour; only the sides of the sprinkles show a thin white band. With green on tool 4, white on 2 and red on 3, it slices to about 6½ minutes and 1.9 g:
+
+```bash
+print3d print u1 out/treecake_gem.stl --tool 4 --change-at 3.25:2 --change-at 3.65:3 --start
+```
+
+**Thin, colours side by side in the top layers** (intralayer changes):
+
+```bash
+../millipod/python/.venv/bin/python treecake_gem.py --parts              # out/treecake_gem_thin.3mf + preview
+../millipod/python/.venv/bin/python treecake_gem.py --parts --tools 4,2,3   # filaments for green,white,red
+```
+
+The same gem with every height scaled by 0.6 (`THIN_Z`; the 0.9 mm walls stay): the tree's table is at 1.8 mm, the garland at 2.07 mm and the sprinkles at 2.43 mm, so 24.7 × 30 × 2.4 mm. Everything below Z 1.65 (`THIN_COLOUR_FROM`, a layer boundary) is green, the tree filled in under the garland and sprinkles. Above it the garland and sprinkles are cut out of the tree, so only layers 9 and 10 (Z 1.85 and 2.05) mix colours, and the last two layers are red sprinkles only. The 3MF has three parts, `green tree`, `white garland` and `red sprinkles`, set to filaments 4, 2 and 3. A pair slices to about 9 minutes and 2.6 g on the U1:
+
+```bash
+print3d print u1 out/treecake_gem_thin.3mf out/treecake_gem_thin.3mf --start
+```
+
 ## Gingerbread man
 
 ```bash
