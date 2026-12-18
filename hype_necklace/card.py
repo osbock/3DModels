@@ -58,6 +58,11 @@ POCKET_D = 1.0         # depth, mm
 NOTCH_R = 10.0         # thumb notch in the panel at the opening
 BUMP_H = 0.2           # friction ridge on the pocket floor (0 to leave out)
 BUMP_W, BUMP_LEN, BUMP_AT = 1.2, 30.0, 16.0   # width, length, distance in from the opening
+# grip ridge on the inside of the panel, further in than the floor ridge, so
+# the card bends into a shallow S between them (0 to leave out).  The pocket
+# leaves 0.24 mm over a 0.76 mm card; the floor ridge alone took 0.2 of it.
+COVER_RIDGE_H = 0.4
+COVER_RIDGE_AT = 28.0  # distance in from the opening, mm (floor ridge is at BUMP_AT)
 TEST_BORDER = 8.0      # --pocket-test: land round the pocket, mm
 TEST_FLOOR = 1.05      # --pocket-test: floor under the pocket (0.25 + 4 x 0.2)
 # alignment pins on the panel, holes in the body (front-view coordinates)
@@ -222,6 +227,13 @@ def pocket_parts(W, H):
     return pocket, notch, bump, [(u * k, y * k) for u, y in PINS]
 
 
+def cover_ridge(W):
+    """The panel's grip ridge in front-view coordinates."""
+    L = -W / 2
+    return LineString([(L + COVER_RIDGE_AT, -BUMP_LEN / 2),
+                       (L + COVER_RIDGE_AT, BUMP_LEN / 2)]).buffer(BUMP_W / 2, resolution=12)
+
+
 def build(scale):
     """Two prints, each face-down on the bed:
     body:  the front art in its first layers, the card pocket in its top;
@@ -254,6 +266,8 @@ def build(scale):
     panel = bevelled(outline.difference(notch), 0, PANEL, CHAMFER_BED, 0)
     panel = panel + prism(unary_union([Point(u, y).buffer(PIN_D / 2, resolution=24) for u, y in pins]),
                           PANEL - 0.01, PANEL + PIN_H)
+    if COVER_RIDGE_H > 0:
+        panel = panel + prism(cover_ridge(W), PANEL - 0.01, PANEL + COVER_RIDGE_H)
     panel_parts = {c: prism(mirror_x(shape).intersection(inner).difference(notch.buffer(1.2)), 0, INLAY_BACK)
                    for c, shape in ba.items()}
     panel_parts = {c: m ^ panel for c, m in panel_parts.items()}
@@ -261,11 +275,13 @@ def build(scale):
     return body_parts, panel_parts, fa, ba, (W, H)
 
 
-def build_test(scale):
+def build_test(scale, ridge_h=None, label=None):
     """Single-colour fit test: just the pocket with a TEST_BORDER land round it
     (open at the left edge as in the real thing), on a thin floor, and a
     matching cover with the thumb notch.  Same pocket, ridge, notch and pin
-    numbers as the real body and panel."""
+    numbers as the real body and panel.  ridge_h overrides COVER_RIDGE_H;
+    label is engraved in the cover's inner face to tell test covers apart."""
+    ridge_h = COVER_RIDGE_H if ridge_h is None else ridge_h
     W, H = CARD_W * scale, CARD_H * scale
     L = -W / 2
     pocket, notch, bump, _ = pocket_parts(W, H)
@@ -286,6 +302,11 @@ def build_test(scale):
     cover = bevelled(outline.difference(notch), 0, PANEL, CHAMFER_BED, 0)
     cover = cover + prism(unary_union([Point(u, y).buffer(PIN_D / 2, resolution=24) for u, y in pins]),
                           PANEL - 0.01, PANEL + PIN_H)
+    if ridge_h > 0:
+        cover = cover + prism(cover_ridge(W), PANEL - 0.01, PANEL + ridge_h)
+    if label:
+        tag = text(label, 4.5, FONT_BIG, L + 50, ph / 2 + b / 2 - 2.25, align="center")
+        cover = cover - prism(tag, PANEL - 0.4, PANEL + 1)
     return body, cover
 
 
@@ -395,12 +416,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scale", type=float, default=SCALE, help="x a real card (default 1.5)")
     ap.add_argument("--tools", default="1,2,3,4", help="filament numbers for navy,red,white,gold")
+    ap.add_argument("--test-covers", metavar="H,H,...",
+                    help="only test covers, one per grip-ridge height (mm), e.g. 0.2,0.4,0.6")
     ap.add_argument("--pocket-test", action="store_true",
                     help="single-colour pocket fit test (pocket + border, and its cover)")
     args = ap.parse_args()
     tools = dict(zip(("navy", "red", "white", "gold"), (int(t) for t in args.tools.split(","))))
     os.makedirs(OUT, exist_ok=True)
     name = "card_314main"
+    if args.test_covers:
+        return main_test_covers(args.scale, tools["navy"], [float(h) for h in args.test_covers.split(",")])
     if args.pocket_test:
         return main_test(args.scale, tools["navy"])
 
@@ -436,6 +461,24 @@ def main():
     loop = stadium(bw, bh, (0, by)).difference(stadium(*BAIL_HOLE, (0, by)))
     preview(fa, ba, WH, loop, *pocket_parts(W, H), os.path.join(OUT, name + ".png"))
     print("wrote", os.path.join(OUT, name + ".3mf"))
+
+
+def main_test_covers(scale, tool, heights):
+    """Covers for the pocket test body, each with its ridge height engraved."""
+    objects, y_next = [], 0.0
+    for h in heights:
+        tag = f"{h:.1f}"
+        _, cover = build_test(scale, ridge_h=h, label=tag)
+        m = to_trimesh(cover)
+        lo = m.bounds[0]
+        m.apply_translation([-lo[0], y_next - lo[1], 0])
+        m.export(os.path.join(OUT, f"test_cover_{tag}.stl"))
+        print(f"test cover, ridge {tag} mm: {m.extents[0]:5.1f} x {m.extents[1]:5.1f} x {m.extents[2]:4.2f} mm "
+              f"watertight={m.is_watertight}")
+        y_next += m.extents[1] + 6.0
+        objects.append((f"test_cover_{tag}", [(m, "cover", tool)]))
+    write_3mf_objects(os.path.join(OUT, "test_covers.3mf"), objects)
+    print("wrote", os.path.join(OUT, "test_covers.3mf"))
 
 
 def main_test(scale, tool):

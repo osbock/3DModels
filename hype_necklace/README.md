@@ -29,7 +29,9 @@ Glue the back panel onto the body and the pocket is closed except at the left ed
 - **Card pocket** in the body's top: 86.4 × 54.8 × 1.0 mm, open out of the **left
   edge** (as seen from the front). A 0.2 mm friction ridge on the floor, 16 mm in
   from the opening, presses the card against the panel: a 0.76 mm plastic card
-  has 0.04 mm to spare, a ~0.8 mm metal one none (set `BUMP_H` lower, or to 0).
+  has 0.04 mm to spare, so on its own it barely touches the card: the first test card
+  fell out when shaken. A second ridge on the panel's inside, `COVER_RIDGE_H`
+  (0.4 mm for now) at 28 mm in, bends the card into a shallow S between the two.
 - **Back panel**: 1.05 mm, the same outline without the bail, with a 10 mm thumb
   notch at the opening to push the card out. Back art: gold magnetic stripe, white
   signature strip, and a white CVV box reading "314". Four 3 mm pins on its inner
@@ -67,6 +69,14 @@ Single colour: just the pocket with an 8 mm border on a 1.05 mm floor (94.4 ×
 (`out/pocket_test_body.stl`, `out/pocket_test_cover.stl`). Same pocket, ridge,
 notch and pin sizes as the real thing. About 28 min and 19 g on the U1. Try it
 dry (pins only) and taped before gluing the real one.
+
+```bash
+../millipod/python/.venv/bin/python card.py --test-covers 0.2,0.4,0.6 --tools 4,2,3,1
+```
+
+Just covers for that test body, one per cover-ridge height, with the height
+engraved on the inside (`out/test_covers.3mf`, `out/test_cover_<h>.stl`).
+About 36 min and 25 g for three. Put the winner in `COVER_RIDGE_H`.
 
 ## Assembly
 
