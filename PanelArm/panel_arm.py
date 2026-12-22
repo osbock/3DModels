@@ -266,18 +266,28 @@ SLOT_W = 5.6
 
 
 # ratchet: sawtooth teeth on the bar's side edge (+y for the right-hand jaw, -y
-# for the left), and a print-in-place spring beam on each jaw that runs along
-# that edge. The beam lies flat on the bed when the jaw prints, so nothing
-# prints over a gap.
-RP = 1.2          # tooth pitch
-RH = 0.8          # tooth height (out from the bar's edge)
+# for the left). Each jaw has a spring beam along that edge with a pawl at its
+# outer end, a key that runs in the bar's slot, and a rail beside the bar's
+# plain edge. The key keeps the jaw straight both ways (with the rail
+# alone it could twist against the spring and let go), so the ratchet holds
+# with the knob loose. Jaws print standing on their outer end (x = JAW_X1
+# on the bed): the rail and key are upright walls, and the pawl's holding face
+# is on the bed.
+RP = 2.0          # tooth pitch (the two sides are offset by half: 1 mm steps overall)
+RH = 1.2          # tooth height (out from the bar's edge)
+RAKE = 0.2        # holding faces lean this far, so a pull draws the pawl in
 EDGE = BAR_W / 2                  # the bar's side edge
-PAWL_X = -3.0                     # pawl tooth's blocking face, from the jaw's inner face
-BEAM_T = 1.5                      # spring beam thickness (flexes outward, +y)
+JAW_X0, JAW_X1 = -8.0, 18.0       # jaw's inner and outer ends, from its gripping face
+BEAM_T = 2.4                      # spring beam thickness (flexes outward, +y)
 BEAM_Y0 = EDGE + RH + 0.4         # beam's inner face
-BEAM_Y1 = BEAM_Y0 + BEAM_T        # beam's outer face = the jaw's outer side
-BEAM_X = (-8.0, 13.5)             # free end (release tab) to root
-BEAM_Z = (0.5, BAR_T - 0.4)       # beside the bar, under the jaw body
+BEAM_Y1 = BEAM_Y0 + BEAM_T
+BEAM_Z = (0.4, 6.4)
+BEAM_ROOT = JAW_X0 + 4.0          # beam runs free from here to JAW_X1
+BODY_Y1 = EDGE + 0.4              # jaw body's side, clear of the beam
+RAIL_GAP = 0.25                   # rail to the bar's plain edge (the key does the guiding)
+KEY_GAP = 0.08                    # key to the slot, each side
+KEY_X0 = -7.0                     # key's inner end; it runs to JAW_X1, with a gap for the bolt
+RAIL_T = 3.0
 JAW_HEX_DEPTH = 3.8               # M5 bolt head pocket in the jaw
 HALF_EXTRA = 24.0                # bar runs this far past the widest jaw position
 
@@ -288,11 +298,11 @@ def ratchet_band(x0, x1):
     in (-x, toward the device) and catches moving out (+x). They stand the full
     bar thickness less 0.2, so they print as upright ridges."""
     n = int((x1 - x0) // RP)
-    pts = [(x0, EDGE - 0.5)]
+    pts = [(x0, EDGE - 0.5), (x0, EDGE)]
     for k in range(n):
         xk = x0 + k * RP
-        pts += [(xk, EDGE + RH), (xk + RP, EDGE)]
-    pts.append((x0 + n * RP, EDGE - 0.5))
+        pts += [(xk, EDGE + RH), (xk + RP + RAKE, EDGE)]
+    pts.append((x0 + n * RP + RAKE, EDGE - 0.5))
     return mf.CrossSection([pts[::-1]]).extrude(BAR_T - 0.2)     # (x, y), z up
 
 
@@ -301,22 +311,26 @@ def holder(wmin, wmax):
     bar = box(-half, half, -BAR_W / 2, BAR_W / 2, 0, BAR_T)
     pad = cyl(SEAT, R + 1)
     h = bar + pad
-    # roll disc, teeth facing the back (-z), tips flush with the back face
-    D = disc().mirror((0, 0, 1)).translate((0, 0, TIP))
+    # roll disc, teeth facing the back (-z), tips flush with the back face. Its
+    # teeth are turned half a tooth from the other parts', so it meshes with the
+    # knuckle at 0, 15 ... 90 degrees; two discs alike only mesh at 7.5, 22.5 ...
+    D = disc().rotate((0, 0, 180 / N_TEETH)).mirror((0, 0, 1)).translate((0, 0, TIP))
     h = h - cyl(TIP + 0.01, R, -0.01) + D
     # fill the recessed hub down to the back face: it prints on the bed instead of
     # bridging 1.7 mm up, and still clears the mating disc's hub by 0.25 mm
     h = h + cyl(TIP - BODY_TOP + 0.01, R_IN - 0.2)
     h = h - cyl(SEAT + 2, BOLT_D / 2, -1, 32) - hexagon(SEAT, z0=SEAT - 6.5)
-    x0 = wmin / 2 - 3.5               # slot runs a little past the jaw's bolt travel
-    x1 = wmax / 2 + 14 + 3.0
+    x0 = wmin / 2 + KEY_X0 - 0.8          # room for the jaw's key at both ends of its travel
+    x1 = wmax / 2 + JAW_X1 + 2.0
     slot = mf.Manifold.batch_hull([cyl(BAR_T + 2, SLOT_W / 2, -1, 32).translate((x0 + SLOT_W / 2, 0, 0)),
                                    cyl(BAR_T + 2, SLOT_W / 2, -1, 32).translate((x1 - SLOT_W / 2, 0, 0))])
-    band = ratchet_band(wmin / 2 + PAWL_X - 3, wmax / 2 + PAWL_X + 1.5)
+    bx = wmin / 2 + JAW_X1 - 2 * RP
+    band = ratchet_band(bx, wmax / 2 + JAW_X1 + 2.5 * RP)
+    band_l = ratchet_band(bx + RP / 2, wmax / 2 + JAW_X1 + 2.5 * RP)
     right = slot
     h = h - right - right.rotate((0, 0, 180))
-    h = h + band + band.rotate((0, 0, 180))
-    F = mat((0, 0, TIP - T), (1, 0, 0), (0, 0, -1))
+    h = h + band + band_l.rotate((0, 0, 180))
+    F = mat((0, 0, TIP - T), (1, 0, 0), (0, 0, -1)) @ rz(-180 / N_TEETH)
     return h, F
 
 
@@ -335,38 +349,61 @@ def _xz(prof, y0, y1):
     return xf(m, [[1, 0, 0, 0], [0, 0, 1, y0], [0, 1, 0, 0], [0, 0, 0, 1]])
 
 
+def pawl_beam():
+    """The spring beam, its pawl and its release tab."""
+    x1 = JAW_X1
+    beam = box(JAW_X0, x1, BEAM_Y0, BEAM_Y1, *BEAM_Z)
+    # pawl: fills one valley, its square face at x1 against the next tooth
+    pawl = mf.CrossSection([[(x1 - RP - 1.0, BEAM_Y0 + 0.1), (x1 - RP, EDGE + RH), (x1, EDGE), (x1 - RAKE, EDGE + RH),
+                              (x1 - RAKE, BEAM_Y0 + 0.1)]]) \
+        .extrude(BAR_T - 0.6 - BEAM_Z[0]).translate((0, 0, BEAM_Z[0]))
+    # tab: hangs behind the bar's edge and turns outward for a fingertip
+    tab = box(x1 - 6, x1, BEAM_Y0, BEAM_Y1, -8.0, BEAM_Z[1]) + box(x1 - 6, x1, BEAM_Y0, BEAM_Y1 + 3.5, -8.0, -6.0)
+    return beam + pawl + tab
+
+
 def jaw(device_t):
     """Right-hand jaw in holder coordinates, inner face at x=0, device seat at z=SEAT.
 
-    A bolt through the jaw and the bar's slot, and a knob behind, clamp it to the
-    bar. A spring beam along the jaw's outer side carries the pawl, which clicks
-    over teeth on the bar's edge as the jaw is pushed toward the phone; the knob
-    then locks it. Pull the tab at the beam's end outward to slide the jaw back.
-    Prints on its outer side (the beam's face) with no supports.
+    Drops onto the front of the bar with its key in the slot. The key keeps it
+    straight while a sprung pawl clicks over the teeth on the bar's edge, so it
+    moves in freely and holds against moving out; pull the tab outward to let it
+    back. The bolt and knob keep it from lifting off.
+    An M5 bolt through the slot and a knob behind can lock it as well. Prints on
+    its outer end, no supports.
     """
     under = SEAT + device_t + 0.5         # underside of the lip
     top = under + 2.5
-    prof = [(-8, BAR_T), (16, BAR_T), (16, SEAT), (5, SEAT), (5, top), (-3.0, top),
-            (-3.0, under + 0.6), (-2.4, under), (0, under), (0, SEAT), (-8, SEAT)]
-    j = _xz(prof, -BAR_W / 2, BEAM_Y1)
-    # spring beam beside the bar's edge, rooted in a block under the jaw's +x end
-    bx0, bx1 = BEAM_X
-    beam = box(bx0, bx1, BEAM_Y0, BEAM_Y1, BEAM_Z[0], BEAM_Z[1])
-    root = box(bx1 - 2.5, 16, BEAM_Y0, BEAM_Y1, BEAM_Z[0], BAR_T + 0.5)
-    a, tip = PAWL_X, EDGE + 0.1
-    tooth = mf.CrossSection([[(a - 2 * RP, BEAM_Y0 + 0.1), (a - 2 * RP, tip + RH + 0.2), (a - RP, tip + RH),
-                              (a, tip), (a, BEAM_Y0 + 0.1)]]).extrude(BEAM_Z[1] - BEAM_Z[0]) \
-        .translate((0, 0, BEAM_Z[0]))
-    # release tab: the beam's free end, grown down behind the bar into a grip
-    tab = box(bx0, bx0 + 2.4, BEAM_Y0, BEAM_Y1, -4.0, BEAM_Z[1]) + \
-        box(bx0, bx0 + 2.4, EDGE - 1.0, BEAM_Y0 + 0.1, -4.0, -0.6)
-    j = j + beam + root + tooth + tab
+    # 45 degree buttress behind the wall: it carries the wall while printing
+    prof = [(JAW_X0, BAR_T), (JAW_X1, BAR_T), (JAW_X1, top - (JAW_X1 - 5)), (5, top), (-3.0, top),
+            (-3.0, under + 0.6), (-2.4, under), (0, under), (0, SEAT), (JAW_X0, SEAT)]
+    yr = -EDGE - RAIL_GAP                 # rail's inner face
+    j = _xz(prof, yr - RAIL_T, BODY_Y1)
+    j = j + box(JAW_X0, JAW_X1, yr - RAIL_T, yr, 0.3, BAR_T + 1)
+    # beam, joined to the body only at its root
+    j = j + pawl_beam() + box(JAW_X0, BEAM_ROOT, BODY_Y1 - 1, BEAM_Y1, BAR_T + 0.2, SEAT)
+    # key in the slot, either side of the bolt; its ends are narrowed to suit the
+    # slot's round ends
+    kw = SLOT_W / 2 - KEY_GAP
+    outline = mf.CrossSection([[(KEY_X0, -1.2), (KEY_X0 + 2, -kw), (JAW_X1 - 2, -kw), (JAW_X1, -1.8), (JAW_X1, 1.8),
+                                (JAW_X1 - 2, kw), (KEY_X0 + 2, kw), (KEY_X0, 1.2)]]).extrude(BAR_T - 0.4 + 0.5)
+    # gap for the bolt; its inner side slopes 45 degrees, as it prints overhanging
+    x0, x1 = JAW_BOLT_X - 3, JAW_BOLT_X + 3
+    gap = _xz([(x0, BAR_T), (x0 - BAR_T - 1, -1), (x1, -1), (x1, BAR_T)], -5, 5)
+    key = outline.translate((0, 0, 0.4)) - gap
+    j = j + key
     pw, ph = jaw_pad_size(device_t)
-    recess = box(-0.01, PAD_T - PAD_PROUD, -pw / 2 - 0.15 + 2.5, pw / 2 + 0.15 + 2.5,
+    yc = (yr - RAIL_T + BODY_Y1) / 2
+    recess = box(-0.01, PAD_T - PAD_PROUD, yc - pw / 2 - 0.15, yc + pw / 2 + 0.15,
                  SEAT + 0.6, SEAT + 0.6 + ph + 0.3)
     hole = cyl(30, BOLT_D / 2, -5, 32).translate((JAW_BOLT_X, 0, 0))
-    head = hexagon(10, z0=SEAT - JAW_HEX_DEPTH).translate((JAW_BOLT_X, 0, 0))
+    head = hexagon(30, z0=SEAT - JAW_HEX_DEPTH).translate((JAW_BOLT_X, 0, 0))
     return j - recess - hole - head
+
+
+def ratchet_test(wmin, wmax):
+    """The right-hand end of the bar, to try one jaw on before printing the holder."""
+    return holder(wmin, wmax)[0] ^ box(R + 1.5, 200, -30, 30, -1, 30)
 
 
 def jaw_pad(device_t):
@@ -442,7 +479,8 @@ def main():
         "arm_long": on_bed(arm(a.long_arm)[0]),   # swaps for either arm, or adds a third
         "knuckle": on_bed(kn, rx(90)),
         f"holder_{a.preset}": on_bed(ho),
-        "jaw": on_bed(jw, rx(-90)),       # on its outer side: the spring beam lies on the bed
+        "jaw": on_bed(jw, np.array([[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 0, 1.0]])),  # on its outer end
+        "ratchet_test": on_bed(ratchet_test(wmin, wmax)),
         "knob": on_bed(kb),
         "jaw_pad_tpu": on_bed(jaw_pad(a.device_t)),
         "key_test": on_bed(key + plate, rx(-90)),
@@ -461,9 +499,9 @@ def main():
     # printer at +z), the clip and each other. The printer's front is toward -x.
     poses = {
         # phone ~275 mm above the slot's middle, facing the front, tipped up 21 degrees
-        "standing": (330, 180, 165, 195, 210, 45),
+        "standing": (330, 180, 165, 195, 210, 60),
         # phone just above the slot, out toward the front, screen level
-        "kneeling": (255, 60, 180, 285, 270, 60),
+        "kneeling": (255, 60, 180, 285, 270, 90),
     }
     dev_w = 71.2
     for pose, (a0, a1, a2, a3, a4, a5) in poses.items():

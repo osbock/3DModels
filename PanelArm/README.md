@@ -1,9 +1,11 @@
 # Panel arm for the Snapmaker U1
 
 An articulating arm that holds a phone (or small tablet) running the
-Printvoyant panel app. It hangs off the **SpoolClip** (`spoolclipprint.3mf`),
-which plugs into one of the U1's spool-holder sockets. The arm's base has a
-dovetail key that drops into the slot on the clip's outer face.
+Printvoyant panel app. It hangs off a clip that plugs into one of the U1's
+spool-holder sockets. The arm's base has a dovetail key that drops into the
+slot on the clip's outer face. Use the pin-locked clip from `clip.py` (below),
+or the original **SpoolClip** (`spoolclipprint.3mf`), which has the same slot
+but turned in the socket because its tabs barely caught.
 
 ```bash
 ../millipod/python/.venv/bin/python panel_arm.py                   # phone holder, jaws 55–95 mm apart
@@ -14,20 +16,24 @@ dovetail key that drops into the slot on the clip's outer face.
 Writes one STL per part to `out/`, already in print orientation, and renders
 `out/assembly_standing_a.png` / `_b.png` and `out/assembly_kneeling_a.png` / `_b.png` with OpenSCAD. Pass `--clip <folder>`
 with `slot.stl`, `body.stl` and `clips.stl` taken from the clip's 3MF to show
-the clip in the renders as well.
+the clip in the renders as well (they show the original clip, not the one from
+`clip.py`).
 
 ## Parts and hardware
 
 | Print | Qty | Notes |
 |---|---|---|
 | `key_test.stl` | 1 | Just the key. Print it first to check the fit in the clip's slot (`--fit`, default 0.1 mm a side: snug in a U1-printed clip; 0.15 was loose and 0.05 would not go in). |
+| `clip.stl` | 1 | From `clip.py`. PETG, 4 walls, with a brim and no supports: it prints leaning on its bottom edge so the layers run along the tabs. |
+| `clip_pin.stl` | 1 | From `clip.py`. Locks the clip. PETG, prints on its side. |
 | `base.stl` | 1 | Stands on its top end. The key, plate and J1 disc need no supports. |
 | `arm.stl` | 2 | 80 mm between joints (`--arm`). |
 | `arm_long.stl` | optional | 155 mm between joints (`--long-arm`), for more reach. Swaps for either arm. |
 | `knuckle.stl` | 3 | An L with two discs at right angles. Prints on one of its flat sides. One goes on the base (swivel to shoulder), two at the wrist. |
 | `holder_phone.stl` | 1 | Prints back-down, no supports. The roll-joint teeth are on the bed side (45° flanks print fine) and the hub inside them is solid down to the bed. The ratchet teeth are upright ridges on the bar's side edges. |
-| `jaw.stl` | 2 | Prints on its outer side, no supports. The spring beam that carries the pawl lies flat on the bed and prints in place, with 0.4 mm gaps beside it, not under it. |
-| `jaw_pad_tpu.stl` | 2 | TPU, glued or pressed into the jaw recess. It stands 1.2 mm proud and takes up the ratchet's 1.2 mm steps, so the phone ends up gripped, not rattling. |
+| `jaw.stl` | 2 | Prints standing on its outer end, no supports. The spring beam prints as a thin upright, joined to the jaw at its top. |
+| `ratchet_test.stl` | 1 | A short end of the bar. Print it with one jaw to try the click and the fit before printing the holder. |
+| `jaw_pad_tpu.stl` | 2 | TPU, glued or pressed into the jaw recess. It stands 1.2 mm proud and takes up the ratchet's 1 mm steps, so the phone ends up gripped, not rattling. |
 | `knob.stl` | 8 | Six for the joints, two to hold the jaws on the bar. |
 
 Hardware: M5 **hex-head** bolts, because the knob holds the head in a hex
@@ -51,6 +57,32 @@ height, or drop it for when you're kneeling at a low socket. They carry the
 phone's weight as a torque, but rosette teeth lock positively, so they hold
 as long as the knobs are tight.
 
+## Pin-locked clip
+
+```bash
+../millipod/python/.venv/bin/python clip.py        # out/clip.stl, out/clip_pin.stl
+../millipod/python/.venv/bin/python clip_test.py   # plugs in three tab widths, to check the socket
+```
+
+Two sprung tabs hook under the ledge near the bottom of the socket, and a pin
+between them stops them bending back.
+
+- **Fit it:** push the clip in until it snaps, push the pin in with its tongue
+  up, then slide the arm's base in. The base covers the tongue, so the pin
+  can't work loose while the arm is on.
+- **Remove it:** lift the arm out. Lift the pin's tongue and lever the notch at
+  its bottom edge with a flat screwdriver, so it comes out straight. Then pull
+  the clip out.
+
+The socket on a U1 is 26.4 mm across at the surface, 25.6 mm at 10 mm in, and
+30.9-31 mm deep. The tab width is what stops the clip turning: 12.9 mm turned
+about 10 degrees, 14.0 barely moved, and at 14.4 and 14.8 the pin would not go
+all the way in. A clip printed flat, barrel up, fitted, but its tabs broke when
+pushed by hand. The leaning version is not tested yet.
+
+`clip_test_1/2/3.stl` (1, 2 or 3 notches: 14.0, 14.4, 14.8 mm) use the straight
+`clip_test_pin.stl`, not the clip's own pin.
+
 ## Clip interface (measured from `spoolclipprint.3mf`)
 
 The slot is a 45° dovetail: 11.6 mm wide at the mouth, 17.0 mm inside,
@@ -70,24 +102,24 @@ on it.
 
 The jaws grip the device's two long edges and ratchet along the bar:
 
-- **Put it in:** set the device against one jaw, push the other jaw in until
-  it clicks snug, then tighten its knob by hand. The TPU pads take up the
-  slack.
-- **Take it out:** loosen one knob, pull that jaw's release tab outward, and
-  slide the jaw back. The tab is the end of a spring beam along the jaw's
-  outer side. It hangs down behind the bar's edge, near the device.
+- **Put it in:** set the device against one jaw and push the other jaw in until
+  it clicks snug. Each jaw moves in 2 mm steps, and the two sides are offset
+  by half a step, so choosing which jaw to click gives 1 mm steps. The TPU
+  pads take up the rest.
+- **Take it out:** pull one jaw's release tab outward and slide the jaw back.
 
-The knob does the holding. The ratchet only keeps the jaw in place while you
-tighten: with the knob loose the jaw can twist on its bolt and slip out of the
-teeth.
+Each jaw has a sprung pawl on one edge of the bar and a key that runs in the
+slot. The key keeps the jaw straight, so it can't twist its pawl out of the
+teeth. The bolt and knob stop the jaw lifting off: leave the knob just loose
+for click-in and quick release, or tighten it to lock the jaw.
 
 ![Phone holder assembly](out/holder_assembly.png)
 
-To fit a jaw, drop an M5×16 bolt into its hex pocket, head up. Set the jaw on
-the front of the bar with its lip toward the middle, its release tab beside
-the toothed edge and the bolt through the slot. Put the knob on from behind,
-flat face against the bar, with the nut in its outer pocket. The other jaw is
-the same, turned 180°.
+To fit a jaw, set it on the front of the bar with its lip toward the middle,
+its key in the slot and its pawl on the toothed edge (pull the tab outward if
+the teeth don't line up). Drop an M5×16 bolt into its hex pocket, through the
+slot, and put the knob on from behind, flat face against the bar, with the nut
+in its outer pocket. The other jaw is the same, turned 180°.
 
 Move the device along the jaws so they don't press the S21's side keys. Lip
 clearance is `--device-t` (11 mm by default, enough for an S21 in a slim
