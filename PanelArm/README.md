@@ -23,10 +23,10 @@ the clip in the renders as well.
 | `key_test.stl` | 1 | Just the key. Print it first to check the fit in the clip's slot (`--fit`, default 0.1 mm a side: snug in a U1-printed clip; 0.15 was loose and 0.05 would not go in). |
 | `base.stl` | 1 | Stands on its top end. The key, plate and J1 disc need no supports. |
 | `arm.stl` | 2 | 80 mm between joints (`--arm`). |
+| `arm_long.stl` | optional | 155 mm between joints (`--long-arm`), for more reach. Swaps for either arm. |
 | `knuckle.stl` | 3 | An L with two discs at right angles. Prints on one of its flat sides. One goes on the base (swivel to shoulder), two at the wrist. |
 | `holder_phone.stl` | 1 | Prints back-down, no supports. The roll-joint teeth are on the bed side (45° flanks print fine) and the hub inside them is solid down to the bed. The ratchet teeth are upright ridges on the bar's side edges. |
 | `jaw.stl` | 2 | Prints on its outer side, no supports. The spring beam that carries the pawl lies flat on the bed and prints in place, with 0.4 mm gaps beside it, not under it. |
-| `jaw_slider.stl` | 2 | Small block that runs in the bar's slot under each jaw. Its hole is undersize, so the jaw's bolt threads into it and holds it. |
 | `jaw_pad_tpu.stl` | 2 | TPU, glued or pressed into the jaw recess. It stands 1.2 mm proud and takes up the ratchet's 1.2 mm steps, so the phone ends up gripped, not rattling. |
 | `knob.stl` | 8 | Six for the joints, two to hold the jaws on the bar. |
 
@@ -62,28 +62,32 @@ the slot's own profile, inset by `--fit`.
 This assumes the clip goes in with the slot's open end up (the rounded end of
 the clip plate), so the key drops in from above and gravity keeps it seated.
 
+**Put the base in with the key's ramped (45°) end down and the toothed disc
+facing up.** The bottom of the slot is a matching 45° ramp, and the key rests
+on it.
+
 ## Holding the device (no tools)
 
 The jaws grip the device's two long edges and ratchet along the bar:
 
-- **Put it in:** set the device against one jaw and push the other jaw in
-  until it clicks snug. It moves in 1.2 mm steps, and the TPU pads take up
-  the slack.
-- **Take it out:** pull the release tab outward on either jaw, slide the
-  jaw out, and lift the device away. The tab is the end of a spring
-  beam along the jaw's outer side. It hangs down behind the bar's edge,
-  near the device.
+- **Put it in:** set the device against one jaw, push the other jaw in until
+  it clicks snug, then tighten its knob by hand. The TPU pads take up the
+  slack.
+- **Take it out:** loosen one knob, pull that jaw's release tab outward, and
+  slide the jaw back. The tab is the end of a spring beam along the jaw's
+  outer side. It hangs down behind the bar's edge, near the device.
 
-Each jaw is held on the bar by an M5×16 bolt through the jaw and a slider
-block in the bar's slot, and a knob from behind. The slider keys 0.6 mm
-into the jaw and stands 0.3 mm proud of the bar's back, so the knob clamps
-only the slider.
+The knob does the holding. The ratchet only keeps the jaw in place while you
+tighten: with the knob loose the jaw can twist on its bolt and slip out of the
+teeth.
 
-To fit a jaw, drop the bolt head into the jaw's hex pocket. Screw the slider
-onto the bolt's tail until its key seats in the jaw. The bolt cuts its own
-thread in the 4.6 mm hole, so the jaw, bolt and slider are now one piece.
-Push the slider into the bar's slot and do the knob up from behind. Do the knob up tight once: the jaw stays on the bar
-and still slides. You never touch the knobs to swap devices.
+![Phone holder assembly](out/holder_assembly.png)
+
+To fit a jaw, drop an M5×16 bolt into its hex pocket, head up. Set the jaw on
+the front of the bar with its lip toward the middle, its release tab beside
+the toothed edge and the bolt through the slot. Put the knob on from behind,
+flat face against the bar, with the nut in its outer pocket. The other jaw is
+the same, turned 180°.
 
 Move the device along the jaws so they don't press the S21's side keys. Lip
 clearance is `--device-t` (11 mm by default, enough for an S21 in a slim

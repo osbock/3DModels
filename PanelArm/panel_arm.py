@@ -174,8 +174,37 @@ def key_and_plate(fit, plate_t=5.0, plate_y0=6.0, plate_y1=45.0, plate_hw=20.0):
     return xf(key, shear), xf(plate, shear), zpi - plate_t
 
 
+def seated(fit):
+    """Where the base sits in the clip. The key's 45 degree end goes in first and
+    rests on the ramp at the bottom of the slot, so the base is the other way up
+    from how base() draws it, with its toothed disc facing up. Turning it over
+    reverses the channel's 2 degree lean, so it sits tilted 4 degrees."""
+    def shift(*v):
+        M = np.eye(4); M[:3, 3] = v
+        return M
+    return shift(0, SEAT_Y - 20, FACE + fit) @ rx(2 * math.degrees(math.atan(SLOPE))) @ rz(180) @ shift(0, -20, -FACE)
+
+
+SEAT_Y = 46.3      # seated() puts the base's y at SEAT_Y - y in the clip
+
+
+def tapered(hw, y1, z0, z1, inset=0.0):
+    """Plate up to y1 whose sides follow the clip's sloped shoulders once the
+    base is seated: the clip is 19.9 mm half wide at its y = 20 and narrows
+    0.65 mm per mm above that."""
+    def half(y):
+        return min(hw, 19.9 - 0.65 * (SEAT_Y - y - 20) - inset)
+    y0 = 6.0
+    yk = SEAT_Y - 20 - (19.9 - inset - hw) / 0.65      # where the taper starts
+    pts = [(-half(y0), y0), (half(y0), y0), (hw, yk), (hw, y1), (-hw, y1), (-hw, yk)]
+    return mf.CrossSection([pts]).extrude(z1 - z0).translate((0, 0, z0))
+
+
 def base(fit):
-    key, plate, z_out = key_and_plate(fit)
+    """Drawn with the key's ramped end up; seated() turns it over into the clip."""
+    key, _, z_out = key_and_plate(fit)
+    shear = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, SLOPE, 1, -SLOPE * 20], [0, 0, 0, 1]])
+    plate = xf(tapered(20.0, 45.0, z_out, FACE - fit), shear)
     yp = 5.0                              # J1 pitch plane, just under the plate
     zc = z_out - 3.0 - R                  # disc centre, clear of the clip face
     F = mat((0, yp, zc), (1, 0, 0), (0, -1, 0))     # pitch frame, teeth face down
@@ -183,8 +212,7 @@ def base(fit):
     d = xf(disc(), FD)
     # web: hull of the disc body and a strip of the plate's outer face
     body = xf(cyl(BODY_TOP, R), FD)
-    strip = xf(box(-13, 13, yp + T - BODY_TOP, 45.0, z_out - 0.01, z_out + 0.5),
-               np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, SLOPE, 1, -SLOPE * 20], [0, 0, 0, 1]]))
+    strip = xf(tapered(13.0, 45.0, z_out - 0.01, z_out + 0.5, inset=1.0), shear)
     web = mf.Manifold.batch_hull([body, strip])
     solid = key + plate + web + d
     # bolt hole (blind, into the web) and a nut slot opening outward (-Z)
@@ -250,8 +278,6 @@ BEAM_Y0 = EDGE + RH + 0.4         # beam's inner face
 BEAM_Y1 = BEAM_Y0 + BEAM_T        # beam's outer face = the jaw's outer side
 BEAM_X = (-8.0, 13.5)             # free end (release tab) to root
 BEAM_Z = (0.5, BAR_T - 0.4)       # beside the bar, under the jaw body
-SLIDER_HOLE_D = 4.6               # M5 threads cut into it, so the slider stays on the bolt
-SLIDER_KEY = 0.6                  # slider stands this far up into a pocket in the jaw
 JAW_HEX_DEPTH = 3.8               # M5 bolt head pocket in the jaw
 HALF_EXTRA = 24.0                # bar runs this far past the widest jaw position
 
@@ -282,7 +308,7 @@ def holder(wmin, wmax):
     # bridging 1.7 mm up, and still clears the mating disc's hub by 0.25 mm
     h = h + cyl(TIP - BODY_TOP + 0.01, R_IN - 0.2)
     h = h - cyl(SEAT + 2, BOLT_D / 2, -1, 32) - hexagon(SEAT, z0=SEAT - 6.5)
-    x0 = wmin / 2 - 3.5               # slot ends are round: leave room for the square slider
+    x0 = wmin / 2 - 3.5               # slot runs a little past the jaw's bolt travel
     x1 = wmax / 2 + 14 + 3.0
     slot = mf.Manifold.batch_hull([cyl(BAR_T + 2, SLOT_W / 2, -1, 32).translate((x0 + SLOT_W / 2, 0, 0)),
                                    cyl(BAR_T + 2, SLOT_W / 2, -1, 32).translate((x1 - SLOT_W / 2, 0, 0))])
@@ -312,12 +338,10 @@ def _xz(prof, y0, y1):
 def jaw(device_t):
     """Right-hand jaw in holder coordinates, inner face at x=0, device seat at z=SEAT.
 
-    It slides on the bar, held down by a bolt through a separate slider block
-    (jaw_slider) that runs in the bar's slot and a knob that clamps the slider
-    only (it stands 0.3 mm proud of the bar's back), so the knob stays tight and
-    the jaw still slides. A spring beam along the jaw's outer side carries the
-    pawl, which clicks over teeth on the bar's edge as the jaw is pushed toward
-    the phone; pull the tab at the beam's end outward to let the jaw slide back.
+    A bolt through the jaw and the bar's slot, and a knob behind, clamp it to the
+    bar. A spring beam along the jaw's outer side carries the pawl, which clicks
+    over teeth on the bar's edge as the jaw is pushed toward the phone; the knob
+    then locks it. Pull the tab at the beam's end outward to slide the jaw back.
     Prints on its outer side (the beam's face) with no supports.
     """
     under = SEAT + device_t + 0.5         # underside of the lip
@@ -325,8 +349,6 @@ def jaw(device_t):
     prof = [(-8, BAR_T), (16, BAR_T), (16, SEAT), (5, SEAT), (5, top), (-3.0, top),
             (-3.0, under + 0.6), (-2.4, under), (0, under), (0, SEAT), (-8, SEAT)]
     j = _xz(prof, -BAR_W / 2, BEAM_Y1)
-    # pocket for the slider's key
-    j = j - box(-0.7, 14.2, -SLOT_W / 2 + 0.1, SLOT_W / 2 - 0.1, BAR_T - 0.1, BAR_T + SLIDER_KEY)
     # spring beam beside the bar's edge, rooted in a block under the jaw's +x end
     bx0, bx1 = BEAM_X
     beam = box(bx0, bx1, BEAM_Y0, BEAM_Y1, BEAM_Z[0], BEAM_Z[1])
@@ -345,15 +367,6 @@ def jaw(device_t):
     hole = cyl(30, BOLT_D / 2, -5, 32).translate((JAW_BOLT_X, 0, 0))
     head = hexagon(10, z0=SEAT - JAW_HEX_DEPTH).translate((JAW_BOLT_X, 0, 0))
     return j - recess - hole - head
-
-
-def jaw_slider():
-    """Block that runs in the bar's slot under each jaw: the knob clamps its
-    back, 0.3 mm proud of the bar. Its hole is undersize (4.6 mm), so the jaw's
-    M5 bolt threads into it: jaw, bolt and slider stay together as one unit,
-    on or off the bar, and the slider can't drop out when the knob is off."""
-    s = box(-0.5, 14, -SLOT_W / 2 + 0.3, SLOT_W / 2 - 0.3, -0.3, BAR_T + SLIDER_KEY)
-    return s - cyl(30, SLIDER_HOLE_D / 2, -5, 32).translate((JAW_BOLT_X, 0, 0))
 
 
 def jaw_pad(device_t):
@@ -405,6 +418,7 @@ def main():
     ap.add_argument("--wmax", type=float, help="widest device the jaws open to (mm)")
     ap.add_argument("--device-t", type=float, default=11.0, help="device thickness the jaw lips clear (mm)")
     ap.add_argument("--arm", type=float, default=80.0, help="arm length, joint to joint (mm)")
+    ap.add_argument("--long-arm", type=float, default=155.0, help="length of the optional longer arm, joint to joint (mm)")
     ap.add_argument("--fit", type=float, default=0.1, help="clearance per side, key in the clip slot (mm); 0.1 was snug on the U1, 0.15 loose, 0.05 too tight")
     ap.add_argument("--clip", default=os.path.join(HERE, "clip"),
                     help="folder with slot.stl, body.stl, clips.stl from the clip, to show it in the preview")
@@ -425,10 +439,10 @@ def main():
     prints = {
         "base": on_bed(b, rx(-90)),
         "arm": on_bed(ar),
+        "arm_long": on_bed(arm(a.long_arm)[0]),   # swaps for either arm, or adds a third
         "knuckle": on_bed(kn, rx(90)),
         f"holder_{a.preset}": on_bed(ho),
         "jaw": on_bed(jw, rx(-90)),       # on its outer side: the spring beam lies on the bed
-        "jaw_slider": on_bed(jaw_slider()),
         "knob": on_bed(kb),
         "jaw_pad_tpu": on_bed(jaw_pad(a.device_t)),
         "key_test": on_bed(key + plate, rx(-90)),
@@ -441,18 +455,17 @@ def main():
               f"  {'ok' if t.is_watertight else 'NOT WATERTIGHT'}")
 
     # ---- assembly preview, in the clip's coordinates ----
-    Wb = np.eye(4)
+    Wb = seated(a.fit)
     # preview poses, found by a search over the joint angles (15 degree steps)
-    # that keeps every part clear of the printer's side wall (the plane z = -10,
+    # with the base's disc facing up, that keeps every part clear of the printer's side wall (the plane z = -10,
     # printer at +z), the clip and each other. The printer's front is toward -x.
     poses = {
-        # phone ~195 mm above the slot, facing the front, tipped up 22 degrees
-        "standing": (255, 345, 180, 210, 255, 60),
+        # phone ~275 mm above the slot's middle, facing the front, tipped up 21 degrees
+        "standing": (330, 180, 165, 195, 210, 45),
         # phone just above the slot, out toward the front, screen level
-        "kneeling": (270, 270, 180, 255, 270, 60),
+        "kneeling": (255, 60, 180, 285, 270, 60),
     }
     dev_w = 71.2
-    jaws = jw + jaw_slider()
     for pose, (a0, a1, a2, a3, a4, a5) in poses.items():
         WK0 = mate(Wb, FB, FP, a0)
         W1 = mate(WK0, FQ, FA0, a1)
@@ -463,8 +476,8 @@ def main():
         asm = {
             "base": (b, Wb), "knuckle0": (kn, WK0), "arm1": (ar, W1), "arm2": (ar, W2),
             "knuckle1": (kn, WK1), "knuckle2": (kn, WK2), "holder": (ho, WH),
-            "jawR": (jaws.translate((dev_w / 2, 0, 0)), WH),
-            "jawL": (jaws.translate((dev_w / 2, 0, 0)).rotate((0, 0, 180)), WH),
+            "jawR": (jw.translate((dev_w / 2, 0, 0)), WH),
+            "jawL": (jw.translate((dev_w / 2, 0, 0)).rotate((0, 0, 180)), WH),
             "phone": (box(-dev_w / 2, dev_w / 2, -75.85, 75.85, SEAT, SEAT + 7.9), WH),
         }
         adir = os.path.join(OUT, "assembly", pose)
@@ -495,7 +508,7 @@ def render_preview(adir, clipdir, pose):
     scad = shutil.which("openscad") or "/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD"
     if not os.path.exists(scad):
         return
-    lines = ['color([0.85, 0.8, 0.7, 0.35]) translate([-260, -120, -10]) cube([340, 380, 1]);']
+    lines = ['color([0.85, 0.8, 0.7, 0.35]) translate([-260, -120, -10]) cube([340, 500, 1]);']
     for n, col in COLOURS.items():
         c = f'"{col}"' if isinstance(col, str) else str(col)
         lines.append(f'color({c}) import("{adir}/{n}.stl");')
@@ -506,7 +519,7 @@ def render_preview(adir, clipdir, pose):
     src = os.path.join(adir, "assembly.scad")
     with open(src, "w") as f:   # clip coordinates have +y up; OpenSCAD wants +z up
         f.write("rotate([90, 0, 0]) {\n" + "\n".join(lines) + "\n}\n")
-    for tag, cam in (("a", "0,0,0,70,0,215,0"), ("b", "0,0,0,75,0,305,0")):
+    for tag, cam in (("a", "0,0,0,70,0,215,0"), ("b", "0,0,0,75,0,145,0")):
         subprocess.run([scad, "-o", os.path.join(OUT, f"assembly_{pose}_{tag}.png"), f"--camera={cam}", "--viewall",
                         "--autocenter", "--imgsize=1000,800", "--colorscheme=Tomorrow", src],
                        check=False, capture_output=True)
