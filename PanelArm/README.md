@@ -29,7 +29,8 @@ the clip in the renders as well (they show the original clip, not the one from
 | `base.stl` | 1 | Stands on its top end. The key, plate and J1 disc need no supports. |
 | `arm.stl` | 2 | 80 mm between joints (`--arm`). |
 | `arm_long.stl` | optional | 155 mm between joints (`--long-arm`), for more reach. Swaps for either arm. |
-| `knuckle.stl` | 3 | An L with two discs at right angles. Prints on one of its flat sides. One goes on the base (swivel to shoulder), two at the wrist. |
+| `knuckle.stl` | 3 | An L with two discs at right angles. Prints on one of its flat sides. One goes on the base (swivel to shoulder), two at the wrist. The dot marks the face that goes toward the printer. |
+| `knuckle_both.stl` | optional | Use instead of the base's knuckle if arm 1 is an older print with no dot. |
 | `holder_phone.stl` | 1 | Prints back-down, no supports. The roll-joint teeth are on the bed side (45° flanks print fine) and the hub inside them is solid down to the bed. The ratchet teeth are upright ridges on the bar's side edges. |
 | `jaw.stl` | 2 | Prints standing on its outer end, no supports. The spring beam prints as a thin upright, joined to the jaw at its top. |
 | `ratchet_test.stl` | 1 | A short end of the bar. Print it with one jaw to try the click and the fit before printing the holder. |
@@ -40,6 +41,17 @@ Hardware: M5 **hex-head** bolts, because the knob holds the head in a hex
 pocket. You need 6 × M5×20 for the joints, 2 × M5×16 for the jaws, and 8 M5 nuts.
 
 ## Joints
+
+Two discs with the same teeth only mesh half a step off (7.5°, 82.5°, 97.5°),
+never at 90°. So each joint pairs a plain disc with one whose teeth are turned
+half a tooth. **The turned end of a knuckle or arm has a small dot: put it toward
+the printer.** The base is plain and the holder is turned.
+
+Parts printed before the dots were added have plain teeth throughout. The base
+and holder are still right. To get 90° between knuckles and arms while keeping two
+old arms, print two `knuckle.stl` for the wrist and one `knuckle_both.stl` for the
+base. The elbow between two old arms stays half a step off until arm 2 is
+replaced with a new one.
 
 All six are 30 mm rosette discs with 24 teeth (15° steps), clamped by a
 knob. One disc of each pair holds the nut in a hex pocket (or, on the base,
@@ -84,6 +96,22 @@ counterclockwise, the way the arm's load pushes it, than clockwise.
 
 `clip_test_1/2/3.stl` (1, 2 or 3 notches: 14.0, 14.4, 14.8 mm) use the straight
 `clip_test_pin.stl`, not the clip's own pin.
+
+## Tool holder
+
+```bash
+../millipod/python/.venv/bin/python tool_holder.py                                        # out/tool_holder.stl
+../millipod/python/.venv/bin/python tool_holder.py --rows 1 --back "*,*,*" --width 60     # one row, three equal slots
+```
+
+![Tool holder on the clip](out/tool_holder.png)
+
+A box of open compartments that slides into the same clip as the arm. By default
+it has two rows, 92 mm wide and 18 mm deep inside. The inner row is 90 mm high,
+with two equal slots and an 18 mm square one for a wire brush. The outer row is
+55 mm high, with two 45 mm slots, for a 43 mm razor scraper. `--width`, `--depth`,
+`--height`, `--back` and `--front` change that; in a row's list of widths, `*`
+takes an equal share of what is left. It prints standing up, no supports.
 
 ## Clip interface (measured from `spoolclipprint.3mf`)
 

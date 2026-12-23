@@ -110,6 +110,16 @@ def disc():
     return _DISC
 
 
+HALF = 180 / N_TEETH   # half a tooth, degrees
+
+
+def turned():
+    """disc() with its teeth turned half a tooth. Two discs alike only mesh at 7.5,
+    22.5 ... degrees; a plain one and a turned one mesh at 0, 15 ... 90. So every
+    joint pairs one of each, and the turned face (marked with a dot) goes toward the printer."""
+    return disc().rotate((0, 0, HALF))
+
+
 def joint_holes(depth_below=0.0, pocket=True):
     """Bolt hole through a disc (local coords) with a hex pocket in the outer face."""
     h = cyl(T + 4 + depth_below, BOLT_D / 2, -depth_below - 1, 32)
@@ -223,11 +233,15 @@ def base(fit):
     return solid, F
 
 
+DOT_R, DOT_H = 1.5, 0.8    # the dot that marks a turned face
+
+
 def arm(L):
     W = 20.0
-    a = disc() + disc().translate((L, 0, 0)) + box(0, L, -W / 2, W / 2, 0, BODY_TOP)
+    a = turned() + disc().translate((L, 0, 0)) + box(0, L, -W / 2, W / 2, 0, BODY_TOP)
     a = a - joint_holes() - joint_holes().translate((L, 0, 0))
-    F0 = mat((0, 0, T), (1, 0, 0), (0, 0, 1))
+    a = a - cyl(2, DOT_R, BODY_TOP - DOT_H).translate((R + 4, 0, 0))   # marks the turned end
+    F0 = mat((0, 0, T), (1, 0, 0), (0, 0, 1)) @ rz(-HALF)
     F1 = mat((L, 0, T), (1, 0, 0), (0, 0, 1))
     return a, F0, F1
 
@@ -236,10 +250,12 @@ KD = 22.0   # knuckle offsets: Q disc face at x=KD, its centre at z=-KD
 HW = 13.0   # knuckle half width (flat sides to print on)
 
 
-def knuckle():
-    P = disc().translate((0, 0, -T)) - joint_holes().translate((0, 0, -T))
+def knuckle(both=False):
+    """P (toward the printer) is turned, Q is plain. With both=True Q is turned too:
+    for the base when arm 1 is an older print with plain teeth at both ends."""
+    P = turned().translate((0, 0, -T)) - joint_holes().translate((0, 0, -T))
     QF = mat((KD, 0, -KD), (0, 0, 1), (1, 0, 0))
-    Q = xf(disc() - joint_holes(), QF @ _tz(-T))
+    Q = xf((turned() if both else disc()) - joint_holes(), QF @ _tz(-T))
     top = -T + BODY_TOP                     # top of the plain bodies
     flange_p = box(0, KD - H_OUT / 2, -R, R, -T, top)
     flange_q = box(KD - T, KD - H_OUT / 2, -R, R, -KD, top)
@@ -247,8 +263,12 @@ def knuckle():
     # put the holes back through the flanges
     k = k - joint_holes().translate((0, 0, -T)) - xf(joint_holes(), QF @ _tz(-T))
     k = k ^ box(-R - 1, KD + 1, -HW, HW, -KD - R - 1, 5)
-    FP = mat((0, 0, 0), (1, 0, 0), (0, 0, 1))
-    FQ = mat((KD, 0, -KD), (0, 0, 1), (1, 0, 0))
+    dot = cyl(2, DOT_R).rotate((-90, 0, 0)).translate((0, HW - DOT_H, 0))   # in the side that prints on top
+    k = k - dot.translate((-3, 0, -T + BODY_TOP / 2))
+    if both:
+        k = k - dot.translate((KD - T + BODY_TOP / 2, 0, -KD - 3))
+    FP = mat((0, 0, 0), (1, 0, 0), (0, 0, 1)) @ rz(-HALF)
+    FQ = QF @ rz(-HALF) if both else QF
     return k, FP, FQ
 
 
@@ -312,9 +332,7 @@ def holder(wmin, wmax):
     pad = cyl(SEAT, R + 1)
     h = bar + pad
     # roll disc, teeth facing the back (-z), tips flush with the back face. Its
-    # teeth are turned half a tooth from the other parts', so it meshes with the
-    # knuckle at 0, 15 ... 90 degrees; two discs alike only mesh at 7.5, 22.5 ...
-    D = disc().rotate((0, 0, 180 / N_TEETH)).mirror((0, 0, 1)).translate((0, 0, TIP))
+    D = turned().mirror((0, 0, 1)).translate((0, 0, TIP))
     h = h - cyl(TIP + 0.01, R, -0.01) + D
     # fill the recessed hub down to the back face: it prints on the bed instead of
     # bridging 1.7 mm up, and still clears the mating disc's hub by 0.25 mm
@@ -330,7 +348,7 @@ def holder(wmin, wmax):
     right = slot
     h = h - right - right.rotate((0, 0, 180))
     h = h + band + band_l.rotate((0, 0, 180))
-    F = mat((0, 0, TIP - T), (1, 0, 0), (0, 0, -1)) @ rz(-180 / N_TEETH)
+    F = mat((0, 0, TIP - T), (1, 0, 0), (0, 0, -1)) @ rz(-HALF)
     return h, F
 
 
@@ -444,8 +462,9 @@ def rx(deg):
 
 def mate(world_a, frame_a, frame_b, angle):
     """World transform for part B so that its frame_b disc meets part A's frame_a disc."""
-    # angle is in whole teeth (15 degree steps); half a tooth puts ridges into valleys
-    return world_a @ frame_a @ rz(angle + 180 / N_TEETH) @ RX180 @ np.linalg.inv(frame_b)
+    # angle is in whole teeth (15 degree steps). HALF puts the ridges of two plain discs into
+    # valleys; a turned disc's frame takes it back out, so there the joint sits at angle itself
+    return world_a @ frame_a @ rz(angle + HALF) @ RX180 @ np.linalg.inv(frame_b)
 
 
 def main():
@@ -478,6 +497,7 @@ def main():
         "arm": on_bed(ar),
         "arm_long": on_bed(arm(a.long_arm)[0]),   # swaps for either arm, or adds a third
         "knuckle": on_bed(kn, rx(90)),
+        "knuckle_both": on_bed(knuckle(both=True)[0], rx(90)),
         f"holder_{a.preset}": on_bed(ho),
         "jaw": on_bed(jw, np.array([[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 0, 1.0]])),  # on its outer end
         "ratchet_test": on_bed(ratchet_test(wmin, wmax)),
@@ -499,16 +519,16 @@ def main():
     # printer at +z), the clip and each other. The printer's front is toward -x.
     poses = {
         # phone ~275 mm above the slot's middle, facing the front, tipped up 21 degrees
-        "standing": (330, 180, 165, 195, 210, 60),
+        "standing": (330, 180, 345, 15, 210, 60),
         # phone just above the slot, out toward the front, screen level
-        "kneeling": (255, 60, 180, 285, 270, 90),
+        "kneeling": (255, 60, 0, 105, 270, 90),
     }
     dev_w = 71.2
     for pose, (a0, a1, a2, a3, a4, a5) in poses.items():
         WK0 = mate(Wb, FB, FP, a0)
         W1 = mate(WK0, FQ, FA0, a1)
-        W2 = mate(W1, FA1, FA1, a2)
-        WK1 = mate(W2, FA0, FP, a3)
+        W2 = mate(W1, FA1, FA0, a2)
+        WK1 = mate(W2, FA1, FP, a3)
         WK2 = mate(WK1, FQ, FP, a4)
         WH = mate(WK2, FQ, FH, a5)
         asm = {
