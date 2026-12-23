@@ -78,7 +78,9 @@ The socket on a U1 is 26.4 mm across at the surface, 25.6 mm at 10 mm in, and
 30.9-31 mm deep. The tab width is what stops the clip turning: 12.9 mm turned
 about 10 degrees, 14.0 barely moved, and at 14.4 and 14.8 the pin would not go
 all the way in. A clip printed flat, barrel up, fitted, but its tabs broke when
-pushed by hand. The leaning version is not tested yet.
+pushed by hand. The leaning version (13.9 mm tabs, black PETG on the U1)
+printed cleanly and turns about half as much as the 12.9 mm one. It turns less
+counterclockwise, the way the arm's load pushes it, than clockwise.
 
 `clip_test_1/2/3.stl` (1, 2 or 3 notches: 14.0, 14.4, 14.8 mm) use the straight
 `clip_test_pin.stl`, not the clip's own pin.
