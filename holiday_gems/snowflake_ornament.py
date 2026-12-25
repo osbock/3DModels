@@ -14,7 +14,8 @@ Usage (from this folder):
     ../millipod/python/.venv/bin/python snowflake_ornament.py --size 80       # mm
     ../millipod/python/.venv/bin/python snowflake_ornament.py --frame v       # V-sided frame
 
---size scales the outline, bars and beads; the hole and the heights stay put.
+--size scales the outline, bars and beads; the hole and the heights stay put,
+and no bar goes under 1.25 mm.
 Writes out/snowflake_ornament[_DESIGN][_v][_SIZEmm].stl and .png.
 """
 import argparse
@@ -41,6 +42,7 @@ BEAD_TOP = 3.0         # flat top of the beads, mm
 GEM_TOP = 3.4          # tip gems and hub, mm
 HOLE_R = 1.5           # hanging hole radius, mm
 GEM_R = 4.2            # tip gem radius, mm
+MIN_BAR = 1.25         # bars never print thinner than this, mm (small sizes)
 MIN_GAP = 0.8          # gaps narrower than this may close up, mm
 
 # drawn at SIZE: (distance from centre, length) of each pair of branches
@@ -57,11 +59,13 @@ def polar(r, deg):
 class Flake:
     """Collects solids and their footprints."""
 
-    def __init__(self):
+    def __init__(self, k=1.0):
+        self.k = k                            # printed size / drawn size
         self.solids, self.fps = [], []
 
     def bar(self, a, b, w, top=BAR_TOP):
         a, b = np.asarray(a, float), np.asarray(b, float)
+        w = max(w, MIN_BAR / self.k)
         line = LineString([a, b])
         out = list(line.buffer(w / 2, resolution=2).exterior.coords)[:-1]
         tbl = list(line.buffer(0.25, resolution=1).exterior.coords)[:-1]
@@ -191,7 +195,8 @@ def fern(f):
             for s in (-1, 1):
                 f.bar(polar(r, m), polar(r, m) + polar(length, m + 50 * s), 1.5)
         f.gem(m, 36.0, 45.5, 2.6, 0.45, GEM_TOP)
-        f.bead(polar(SIZE / 2 - GEM_R, deg), GEM_R, GEM_TOP, 6)
+        # a hexagon needs a little more at small sizes to keep a wall round the hole
+        f.bead(polar(SIZE / 2 - GEM_R, deg), max(GEM_R, 3.3 / f.k), GEM_TOP, 6)
 
 
 DESIGNS = {"beaded": beaded, "lace": lace, "fern": fern}
@@ -199,7 +204,7 @@ DESIGNS = {"beaded": beaded, "lace": lace, "fern": fern}
 
 def build(size, design="beaded", frame="hex"):
     k = size / SIZE                           # drawn at SIZE, scaled at the end
-    f = Flake()
+    f = Flake(k)
     DESIGNS[design](f, frame) if design == "beaded" else DESIGNS[design](f)
     c = polar((SIZE / 2 - GEM_R) * k, 90)     # every design has a gem here
     hole = mf.Manifold.cylinder(10, HOLE_R, HOLE_R, 32).translate([c[0], c[1], -1])

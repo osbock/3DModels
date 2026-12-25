@@ -53,7 +53,15 @@ Two more designs, same hole, thickness and flat back:
 | `lace` | six ribbed leaves joined by two rings of pointed arches, with faceted drops between | 90 × 100 mm, about 33 min, 9 g |
 | `fern` | six fern arms with twigs on every branch, spears between them, nested hexagons in the middle | 91 × 99 mm, about 34 min, 9 g |
 
-Their thinnest bars are 1.5–1.6 mm at full size, so shrinking them to 70 mm leaves about 1.1 mm.
+The V-framed, lace and fern designs are also in `out/` at 70 and 125 mm (`--size 70`, `--size 125`), 3.4 mm thick like the rest. U1 slices:
+
+| design | 70 mm | 125 mm |
+|---|---|---|
+| `--frame v` | 69 × 70 mm | 124 × 125 mm, 53 min, 15 g |
+| `lace` | 63 × 70 mm, 26 min, 4.4 g | 113 × 125 mm, 43 min, 14 g |
+| `fern` | 64 × 70 mm, 34 min, 4.7 g | 114 × 124 mm, 45 min, 13 g |
+
+No bar goes under 1.25 mm, so the small lace and fern are slightly heavier in proportion.
 
 ## Christmas trees
 
