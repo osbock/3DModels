@@ -38,11 +38,22 @@ The script prints a "worst notch" for each design: the largest gap area that a 0
 ../millipod/python/.venv/bin/python snowflake_ornament.py             # out/snowflake_ornament.stl + preview
 ../millipod/python/.venv/bin/python snowflake_ornament.py --size 80   # tip to tip in mm (default 100)
 ../millipod/python/.venv/bin/python snowflake_ornament.py --frame v   # out/snowflake_ornament_v.stl
+../millipod/python/.venv/bin/python snowflake_ornament.py --design lace   # out/snowflake_ornament_lace.stl
+../millipod/python/.venv/bin/python snowflake_ornament.py --design fern   # out/snowflake_ornament_fern.stl
 ```
 
 A 99 × 100 × 3.4 mm snowflake with twelve arms: six strung with faceted beads and ending in a round gem, alternating with six needle arms that end in an open diamond. A hexagonal frame ties them to the hub. The back is flat, so it prints face up without supports. The top gem has a 3 mm hole for a hook or thread. `--size` scales the outline, bars and beads; the hole and heights stay put. Sizes other than 100 get their own file, such as `snowflake_ornament_v_70mm.stl`. At 70 mm the thinnest bars are 1.4 mm.
 
 `--frame v` bends each side of the hexagon into a V pointing at the hub, so the frame becomes a six-pointed star. On the U1 it slices at about 40 minutes and 10 g, the same as the straight one.
+
+Two more designs, same hole, thickness and flat back:
+
+| design | look | U1 |
+|---|---|---|
+| `lace` | six ribbed leaves joined by two rings of pointed arches, with faceted drops between | 90 × 100 mm, about 33 min, 9 g |
+| `fern` | six fern arms with twigs on every branch, spears between them, nested hexagons in the middle | 91 × 99 mm, about 34 min, 9 g |
+
+Their thinnest bars are 1.5–1.6 mm at full size, so shrinking them to 70 mm leaves about 1.1 mm.
 
 ## Christmas trees
 
