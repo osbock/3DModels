@@ -32,6 +32,18 @@ Each stroke of a snowflake is a convex bar: 0.9 mm vertical walls, then two face
 
 The script prints a "worst notch" for each design: the largest gap area that a 0.8 mm closing would fill. Every junction leaves a wedge of about 0.1 mm²; above 0.2 mm² it flags a tight spot where two strokes run too close for the nozzle.
 
+## Snowflake ornament (tree size)
+
+```bash
+../millipod/python/.venv/bin/python snowflake_ornament.py             # out/snowflake_ornament.stl + preview
+../millipod/python/.venv/bin/python snowflake_ornament.py --size 80   # tip to tip in mm (default 100)
+../millipod/python/.venv/bin/python snowflake_ornament.py --frame v   # out/snowflake_ornament_v.stl
+```
+
+A 99 × 100 × 3.4 mm snowflake with twelve arms: six strung with faceted beads and ending in a round gem, alternating with six needle arms that end in an open diamond. A hexagonal frame ties them to the hub. The back is flat, so it prints face up without supports. The top gem has a 3 mm hole for a hook or thread. `--size` scales the outline, bars and beads; the hole and heights stay put. Sizes other than 100 get their own file, such as `snowflake_ornament_v_70mm.stl`. At 70 mm the thinnest bars are 1.4 mm.
+
+`--frame v` bends each side of the hexagon into a V pointing at the hub, so the frame becomes a six-pointed star. On the U1 it slices at about 40 minutes and 10 g, the same as the straight one.
+
 ## Christmas trees
 
 ```bash
